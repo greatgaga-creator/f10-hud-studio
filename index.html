@@ -1,0 +1,1116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F10 HUD · 6WB 디자인 스튜디오</title>
+<meta name="description" content="BMW iDrive 8.5 스타일 기본 테마 — F10 앞유리 HUD와 6WB 계기판, 모든 화살표·아이콘을 한눈에">
+<meta name="color-scheme" content="dark">
+<style>
+:root{
+  --bg:#070A0F; --surface:#0B1018; --surface2:#080C13; --line:#1A2431; --line2:#2A3949;
+  --text:#F4F7FB; --muted:#8A9BAE; --cyan:#38BDF8; --bmw:#1C69D4;
+  --m-blue:#0066B1; --m-violet:#2E52A8; --m-red:#E22718;
+  --amber:#FF9500; --red:#E22718; --green:#4ADE80;
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans: -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(1100px 540px at 12% -12%, rgba(28,105,212,.22), transparent 62%),
+  radial-gradient(900px 480px at 96% -4%, rgba(56,189,248,.10), transparent 60%),
+  linear-gradient(180deg,#070A0F 0%, #05080C 100%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background-image:linear-gradient(rgba(56,189,248,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.035) 1px, transparent 1px);
+  background-size:48px 48px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 0%, #000 30%, transparent 82%);
+  mask-image:radial-gradient(ellipse at 50% 0%, #000 30%, transparent 82%)}
+a{color:var(--cyan)}
+header.top{max-width:1480px;margin:0 auto;padding:18px 18px 8px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.brand{min-width:0}
+.m-stripe{width:104px;height:3px;border-radius:2px;margin-bottom:9px;
+  background:linear-gradient(90deg,var(--m-blue) 0 33.3%,var(--m-violet) 33.3% 66.6%,var(--m-red) 66.6% 100%)}
+.eyebrow{font:10.5px/1.2 var(--mono);letter-spacing:.12em;color:var(--cyan);text-transform:uppercase;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.eyebrow .sep{color:var(--line2)}
+.eyebrow .theme-name{color:var(--muted);letter-spacing:.04em}
+h1{margin:7px 0 3px;font-size:clamp(20px,2.4vw,28px);letter-spacing:-.02em;font-weight:800}
+.sub{margin:0;color:var(--muted);font-size:12.5px}
+.top-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line2);border-radius:999px;font:10.5px var(--mono);color:var(--muted);text-decoration:none;background:rgba(8,12,19,.72)}
+.pill.live{color:var(--green);border-color:rgba(74,222,128,.35)}
+.pill.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.pill.link{color:var(--cyan);border-color:rgba(56,189,248,.35)}
+
+main{max-width:1480px;margin:0 auto;padding:6px 18px 20px;display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(180deg,var(--surface) 0%,var(--surface2) 100%);border:1px solid var(--line);border-radius:16px;padding:13px 14px 12px;position:relative;box-shadow:0 14px 34px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.04)}
+.card::before{content:"";position:absolute;inset:0 14px auto 14px;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.5),transparent);opacity:.55}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h2{margin:0;font-size:15px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.num{font:700 10px var(--mono);color:var(--cyan);border:1px solid rgba(56,189,248,.4);padding:2px 5px;border-radius:6px;background:rgba(56,189,248,.08)}
+.tag{font:10px/1.2 var(--mono);padding:3px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.tag.ok{color:var(--green);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.07)}
+.tag.warn{color:var(--amber);border-color:rgba(255,149,0,.42);background:rgba(255,149,0,.07)}
+.tag.muted{background:rgba(255,255,255,.02)}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:14px}
+@media (max-width:980px){.hero{grid-template-columns:1fr}}
+
+/* ---------- HUD preview ---------- */
+.hud-stage{display:flex;flex-direction:column;gap:8px}
+.hud-meta{display:flex;gap:7px;flex-wrap:wrap}
+.dim{display:inline-flex;align-items:center;gap:6px;font:10.5px var(--mono);color:var(--muted);background:rgba(8,12,19,.62);border:1px solid var(--line);padding:3px 8px;border-radius:7px}
+.dim b{color:var(--text)}
+.dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+.dot.h{background:var(--amber)}
+.dot.m{background:var(--cyan)}
+.hud-preview{background:radial-gradient(ellipse at 50% 46%, rgba(28,105,212,.16), transparent 72%), #020407;border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px;position:relative;overflow:hidden}
+.hud-preview::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(56,189,248,.06),transparent 30%)}
+.hud-svg{display:block;width:100%;height:auto;max-height:350px;filter:drop-shadow(0 0 16px rgba(56,189,248,.12))}
+.hud-legend{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--muted)}
+.legend-dash{color:var(--cyan)}
+.legend-cur{color:var(--text)}
+.legend-cur b{color:var(--cyan)}
+.mini-notes{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}
+.mini-notes li{padding-left:12px;position:relative}
+.mini-notes li::before{content:"";position:absolute;left:2px;top:6px;width:4px;height:4px;border-radius:50%;background:var(--line2)}
+
+/* ---------- 6WB gauge ---------- */
+.gauge-grid{display:flex;flex-direction:column;gap:10px}
+.gauge-unit{background:linear-gradient(180deg,#0A111C,#04070C);border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px}
+.gauge-cap{display:flex;align-items:center;gap:6px;font:10px var(--mono);color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.07em}
+.led{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.led.park{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.chip-mini{font:9px var(--mono);color:var(--muted);border:1px solid var(--line2);padding:1px 5px;border-radius:5px;margin-left:auto}
+.gauge-frame{background:radial-gradient(ellipse at 50% 0%, #101C2E 0%, #05090F 72%);border:1px solid #1C2634;border-radius:11px;padding:7px 10px 9px;box-shadow:inset 0 0 26px rgba(0,0,0,.75), 0 0 0 1px rgba(28,105,212,.12)}
+.m-bar{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--m-blue) 0 33.3%,var(--m-violet) 33.3% 66.6%,var(--m-red) 66.6% 100%);opacity:.95;margin-bottom:5px}
+.g-row{display:flex;align-items:stretch;min-height:82px}
+.g-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-width:0;padding:0 4px}
+.g-cell.wide{flex:1.75}
+.g-cell.limit{flex:.9;border:1px dashed rgba(255,149,0,.6);border-radius:8px;background:rgba(255,149,0,.05);margin:4px 0}
+.g-tag{font:8.5px var(--mono);color:var(--muted);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.g-gear{font:900 33px/1 var(--mono);font-variant-numeric:tabular-nums;padding:5px 12px;border-radius:9px;background:linear-gradient(180deg,#12233C,#081120);border:1px solid rgba(28,105,212,.65);color:var(--ice,#F4F7FB);text-shadow:0 0 18px rgba(56,189,248,.4);letter-spacing:.02em}
+.g-speed{font:900 42px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--gtext,#F4F7FB);text-shadow:0 0 18px rgba(244,247,251,.22)}
+.g-item{font:800 20px/1.1 var(--mono);font-variant-numeric:tabular-nums;color:var(--gaccent,#38BDF8);text-shadow:0 0 16px rgba(56,189,248,.35);white-space:nowrap}
+.g-item-label{font:10px var(--sans);color:var(--muted);margin-top:3px}
+.g-item.swap{animation:swapIn .34s ease}
+@keyframes swapIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.g-unit{font:800 19px/1.1 var(--mono);font-variant-numeric:tabular-nums;color:var(--amber);letter-spacing:.03em}
+.g-div{width:1px;background:linear-gradient(180deg,transparent,var(--line2),transparent);margin:6px 2px}
+.pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.p-pill{font:600 10px/1.2 var(--mono);padding:4px 7px;border-radius:999px;border:1px solid var(--line);background:rgba(8,12,19,.7);color:var(--muted);transition:all .2s ease;white-space:nowrap}
+.p-pill.active{color:#08111C;background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 12px rgba(56,189,248,.45)}
+
+/* ---------- gallery ---------- */
+.section{display:flex;flex-direction:column;gap:10px}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sec-head h2{font-size:16px}
+.count{font:700 10px var(--mono);color:var(--cyan);background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);padding:2px 7px;border-radius:999px}
+.maneuver-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(154px,1fr));gap:9px}
+@media (max-width:420px){.maneuver-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.m-card{--mc:#38BDF8;background:linear-gradient(180deg,#0D141F 0%,#080C13 100%);border:1px solid var(--line);border-radius:12px;padding:9px 7px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
+.m-card::after{content:"";position:absolute;inset:auto -20% -46% -20%;height:70%;background:radial-gradient(ellipse at 50% 100%, var(--mc) 0%, transparent 70%);opacity:.11;pointer-events:none}
+.m-card:hover{border-color:var(--line2);transform:translateY(-1px)}
+.m-ico{width:78px;height:78px;display:grid;place-items:center}
+.m-ico svg{width:100%;height:100%;filter:drop-shadow(0 0 6px var(--mc))}
+.m-name{font-weight:700;font-size:12.5px;text-align:center;line-height:1.2}
+.m-en{font:9.5px var(--mono);color:var(--muted);text-align:center;margin-top:-4px}
+.m-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:1px}
+.m-code{font:9px/1.3 var(--mono);color:#B9CDE2;background:rgba(56,189,248,.06);border:1px solid var(--line);padding:2px 5px;border-radius:5px;text-align:center}
+.m-byte{font:600 9px/1.3 var(--mono);color:var(--green);background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.35);padding:2px 5px;border-radius:5px;white-space:nowrap}
+
+/* ---------- constraints ---------- */
+.constraint-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1080px){.constraint-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:720px){.constraint-grid{grid-template-columns:1fr}}
+.v-card h3{margin:0 0 9px;font-size:13.5px;display:flex;align-items:center;gap:7px;font-weight:800}
+.v-ico{width:19px;height:19px;border-radius:50%;display:inline-grid;place-items:center;font:800 11px var(--mono);flex:none}
+.v-ico.ok{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.5)}
+.v-ico.warn{background:rgba(255,149,0,.15);color:var(--amber);border:1px solid rgba(255,149,0,.5)}
+.v-ico.accent{background:rgba(56,189,248,.15);color:var(--cyan);border:1px solid rgba(56,189,248,.5)}
+.evidence-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.evidence-list li{display:grid;grid-template-columns:auto 1fr;gap:7px;align-items:start;font-size:11.8px;color:#C9D6E4;line-height:1.4}
+.ev-key{font:700 9.5px/1.5 var(--mono);padding:1px 6px;border-radius:5px;white-space:nowrap;margin-top:1px}
+.verified .ev-key{color:var(--green);background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.3)}
+.unverified .ev-key{color:var(--amber);background:rgba(255,149,0,.1);border:1px solid rgba(255,149,0,.32)}
+.evidence-list b{color:var(--text)}
+.voice-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.voice-item{border:1px solid var(--line);background:rgba(8,12,19,.55);border-radius:9px;padding:6px 8px}
+.v-say{font-size:12px;font-weight:700;color:#F4F7FB}
+.v-change{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.v-key{font:9.5px var(--mono);color:var(--cyan);opacity:.85}
+
+/* ---------- conf ---------- */
+.conf-section{display:flex;flex-direction:column;gap:9px}
+.conf-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(90deg,rgba(28,105,212,.20),rgba(56,189,248,.06) 60%,rgba(255,149,0,.05));border:1px solid var(--line2);border-radius:14px;padding:12px 14px;position:relative;overflow:hidden}
+.conf-bar::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--m-blue),var(--m-violet),var(--m-red))}
+.conf-text h2{font-size:15px;margin-bottom:4px}
+.conf-text p{margin:0;color:var(--muted);font-size:11.8px;max-width:800px}
+code{font:11px var(--mono);background:rgba(56,189,248,.08);border:1px solid var(--line);padding:1px 5px;border-radius:5px;color:#CDEEFF}
+.conf-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{cursor:pointer;font:700 12px var(--sans);border:1px solid var(--line2);background:#0D1727;color:var(--text);padding:9px 14px;border-radius:10px;transition:all .15s ease}
+.btn:hover{border-color:var(--cyan);color:#fff;box-shadow:0 0 0 3px rgba(56,189,248,.14)}
+.btn.primary{background:linear-gradient(180deg,#1C69D4,#144C9A);border-color:rgba(56,189,248,.6);color:#F4F7FB}
+.btn:active{transform:translateY(1px)}
+.conf-preview summary{cursor:pointer;font:11px var(--mono);color:var(--muted);padding:4px 2px}
+.conf-preview pre{margin:6px 0 0;max-height:300px;overflow:auto;background:#03060A;border:1px solid var(--line);border-radius:10px;padding:10px;font:10.5px/1.5 var(--mono);color:#B8CFE4;white-space:pre}
+
+footer{max-width:1480px;margin:0 auto;padding:4px 18px 26px;color:var(--muted);font-size:11px}
+footer p{margin:2px 0}
+.fine{opacity:.75}
+@media (max-width:640px){
+  header.top{padding:14px 12px 6px}
+  main{padding:4px 12px 14px}
+  .card{padding:11px 10px 10px}
+  footer{padding:4px 12px 22px}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="m-stripe" aria-hidden="true"></div>
+    <div class="eyebrow">
+      <span>F10 HUD STUDIO</span><span class="sep">/</span>
+      <span id="sourceTag">NaviHUD v1.8 · QNX-0 Kit v2.1</span><span class="sep">/</span>
+      <span class="theme-name" id="themeName">BMW iDrive 8.5 · Obsidian HUD</span>
+    </div>
+    <h1 id="pageTitle">F10 HUD · 6WB 디자인 스튜디오</h1>
+    <p class="sub" id="pageSubtitle">모든 화살표 · 앞유리 HUD · 6WB 계기판을 한눈에</p>
+  </div>
+  <div class="top-badges">
+    <span class="pill live" id="themeStatus">THEME</span>
+    <span class="pill" id="updatedTag">갱신 2026-12-29</span>
+    <a class="pill link" href="hud-theme.json" target="_blank" rel="noopener">hud-theme.json</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-label="미리보기">
+    <article class="card">
+      <div class="card-head">
+        <h2><span class="num">01</span> 앞유리 HUD 미리보기</h2>
+        <span class="tag warn" id="hudTag">커뮤니티 실측 · 우리 F10 실차 미검증</span>
+      </div>
+      <div class="hud-stage">
+        <div class="hud-meta">
+          <span class="dim"><i class="dot h"></i><b id="b18label">0x18</b> · <span id="b18size">286×42 px</span></span>
+          <span class="dim"><i class="dot m"></i><b id="b2clabel">0x2C</b> · <span id="b2csize">286×115 px</span></span>
+          <span class="dim" id="hudModeChip">BMW SLI 스타일 · 2D 벡터</span>
+        </div>
+        <div id="hudPreview" class="hud-preview"></div>
+        <div class="hud-legend">
+          <span class="legend-dash">┆ 점선 아래 = 최하단 2색 제한 <span id="bottomLimitText">(흰색 / 주황색 #FF9500만)</span></span>
+          <span class="legend-cur">지금 표시: <b id="hudCurName">직진</b></span>
+        </div>
+      </div>
+      <ul class="mini-notes" id="hudNotes"></ul>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2><span class="num">02</span> 6WB 계기판 중앙 미리보기</h2>
+        <span class="tag ok">실차 검증 · 0x17 / 0x1A~0x1C</span>
+      </div>
+      <div class="gauge-grid">
+        <div class="gauge-unit" id="gaugeDriving"></div>
+        <div class="gauge-unit" id="gaugeParked"></div>
+      </div>
+      <ul class="mini-notes" id="gaugeNotes"></ul>
+    </article>
+  </section>
+
+  <section class="section" aria-label="화살표·아이콘 전체">
+    <div class="sec-head">
+      <h2><span class="num">03</span> 화살표 · 아이콘 전체 한눈에 <span class="count" id="maneuverCount">14종</span></h2>
+      <span class="tag muted">NaviHUD v1.8 판독 클래스 · 2D 벡터 SVG · nbt_knob ≤199B</span>
+    </div>
+    <div id="maneuverGrid" class="maneuver-grid"></div>
+  </section>
+
+  <section class="section" aria-label="팔레트·제약·말로 바꾸기">
+    <div class="sec-head">
+      <h2><span class="num">04</span> 팔레트 · 제약 · 말로 바꾸기</h2>
+      <span class="tag muted">실차 검증과 커뮤니티 실측을 나눠 표시</span>
+    </div>
+    <div class="constraint-grid">
+      <article class="card v-card verified">
+        <h3><span class="v-ico ok">✓</span> <span id="verifiedTitle">실차 검증 완료</span></h3>
+        <ul id="verifiedList" class="evidence-list"></ul>
+      </article>
+      <article class="card v-card unverified">
+        <h3><span class="v-ico warn">!</span> <span id="unverifiedTitle">커뮤니티 실측 · 미검증</span></h3>
+        <ul id="unverifiedList" class="evidence-list"></ul>
+      </article>
+      <article class="card v-card voice">
+        <h3><span class="v-ico accent">🗣</span> 말로 피클에게 요청하면 바뀌는 항목</h3>
+        <ul id="voiceList" class="voice-list"></ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="section conf-section" aria-label="설정 파일 다운로드">
+    <div class="conf-bar">
+      <div class="conf-text">
+        <h2><span class="num">05</span> 설정 파일(.conf) 다운로드</h2>
+        <p>지금 화면의 <code>hud-theme.json</code> 값으로 <code>gear_6wb.conf</code> · <code>hud_palette.conf</code>를 브라우저에서 바로 생성합니다. 서버 없이 동작하며, 차량 <code>qnx0_kit/</code> 폴더에 올려 쓰는 파일과 같은 형식입니다.</p>
+      </div>
+      <div class="conf-actions">
+        <button id="dlGear" class="btn primary" type="button">⚙️ gear_6wb.conf</button>
+        <button id="dlHud" class="btn" type="button">🎨 hud_palette.conf</button>
+      </div>
+    </div>
+    <details class="conf-preview">
+      <summary>생성될 내용 미리보기</summary>
+      <pre id="confPreview"></pre>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>차주님 지시로 피클이 <code>hud-theme.json</code>을 업데이트하면 이 페이지가 자동 반영됩니다. · <a href="https://github.com/greatgaga-creator/f10-hud-studio" target="_blank" rel="noopener">github.com/greatgaga-creator/f10-hud-studio</a></p>
+  <p class="fine">개인정보·토픽·계정 정보 0건 · 모든 색·크기·위치·항목·.conf 값은 hud-theme.json에서 읽습니다.</p>
+</footer>
+
+<script id="theme-fallback" type="application/json">{
+  "version": "1.1.0",
+  "themeName": "BMW iDrive 8.5 · Obsidian HUD",
+  "updatedAt": "2026-12-29",
+  "source": "NaviHUD v1.8 · QNX-0 Kit v2.1",
+  "title": "F10 HUD · 6WB 디자인 스튜디오",
+  "subtitle": "BMW iDrive 8.5 스타일 기본 테마 — 모든 화살표 · 앞유리 HUD · 6WB 계기판을 한눈에",
+  "evidence": {
+    "hudGeometryTag": "커뮤니티 실측 · 우리 F10 실차 미검증",
+    "verifiedTitle": "실차 검증 완료",
+    "unverifiedTitle": "커뮤니티 실측 · 미검증"
+  },
+  "colors": {
+    "pageBg": "#070A0F",
+    "pageSurface": "#0B1018",
+    "pageSurface2": "#080C13",
+    "pageLine": "#1A2431",
+    "pageLine2": "#2A3949",
+    "pageText": "#F4F7FB",
+    "pageMuted": "#8A9BAE",
+    "accent": "#38BDF8",
+    "bmwBlue": "#1C69D4",
+    "mBlue": "#0066B1",
+    "mViolet": "#2E52A8",
+    "mRed": "#E22718",
+    "ok": "#4ADE80",
+    "warn": "#FF9500",
+    "danger": "#E22718",
+    "hudBg": "#04070B",
+    "hudGrid": "#0F1823",
+    "hudBezel": "#22303F",
+    "hudDim": "#7C8EA3",
+    "hudTrack": "#16212D",
+    "ice": "#F4F7FB",
+    "arrow": "#38BDF8",
+    "arrowHighway": "#38BDF8",
+    "turnLeft": "#38BDF8",
+    "turnRight": "#38BDF8",
+    "uturn": "#38BDF8",
+    "highwayIn": "#38BDF8",
+    "highwayOut": "#38BDF8",
+    "tollgate": "#F4F7FB",
+    "fork": "#38BDF8",
+    "tunnel": "#38BDF8",
+    "sideRoad": "#38BDF8",
+    "curve": "#38BDF8",
+    "badgeBg": "#E22718",
+    "badgeText": "#FFFFFF",
+    "speedRing": "#E22718",
+    "speedBg": "#FFFFFF",
+    "speedInk": "#0B1018",
+    "speedCam": "#FF9500",
+    "laneActive": "#38BDF8",
+    "laneInactive": "#1E2C3A",
+    "bottomBar": "#FF9500",
+    "bottomBarAlt": "#FFFFFF",
+    "streetText": "#F4F7FB",
+    "cameraText": "#FF9500",
+    "distanceText": "#F4F7FB",
+    "progressTrack": "#16212D",
+    "progressFill": "#38BDF8",
+    "gaugeBg": "#05070A",
+    "gaugeText": "#F4F7FB",
+    "gaugeMuted": "#8A9BAE",
+    "gaugeAccent": "#38BDF8",
+    "gaugeFrame": "#1C2634"
+  },
+  "hud": {
+    "upperBand": {
+      "id": "0x18",
+      "w": 286,
+      "h": 42,
+      "note": "0x18 상단 줄 — 속도제한 표지 (BMW SLI 스타일) · 도로명 · 단속 안내"
+    },
+    "mainArea": {
+      "id": "0x2C",
+      "w": 286,
+      "h": 115,
+      "note": "0x2C 메인 — 2D 벡터 화살표 · 거리 · 진행 바 · 차선 · 최하단 바"
+    },
+    "bottomBand": {
+      "height": 12,
+      "allowedColors": ["#FFFFFF", "#FF9500"],
+      "allowedNames": ["흰색", "주황색(#FF9500)"],
+      "style": "segments",
+      "segments": 12,
+      "orangeSegments": 8,
+      "note": "최하단은 흰색 / 주황색(#FF9500) 2색만 표현 가능 — 하드웨어 제약 (커뮤니티 실측 · 우리 F10 미검증)"
+    },
+    "sample": {
+      "speedLimit": 60,
+      "streetText": "도로명",
+      "cameraText": "단속 500m",
+      "distanceText": "182m",
+      "progress": 0.62,
+      "streetFontSize": 12,
+      "cameraFontSize": 9,
+      "distanceFontSize": 24,
+      "lanes": 4,
+      "activeLanes": [2],
+      "cycleManeuversMs": 3200,
+      "cycleOrder": [
+        "straight",
+        "left",
+        "right",
+        "highwayStraight",
+        "highwayIn",
+        "highwayOut",
+        "tg",
+        "fork",
+        "uturn",
+        "tunnel",
+        "curve",
+        "side"
+      ]
+    },
+    "notes": [
+      "치수는 커뮤니티 실측 (0x18 286×42 · 0x2C 286×115) — 우리 F10 실차 미검증",
+      "화살표·차선·거리는 2D 벡터/텍스트 (nbt_knob --send · 페이로드 상한 199B)",
+      "0x18/0x2C 실제 팔레트 색 번호·좌표 매핑은 실차 확인 전 (미검증)",
+      "최하단 바는 흰색 / 주황색(#FF9500) 2색만 — 점선 영역"
+    ]
+  },
+  "gauge": {
+    "driving": {
+      "gear": "D1",
+      "speed": 82,
+      "unit": "kmh",
+      "unitMaxChars": 3
+    },
+    "parked": {
+      "gear": "P",
+      "speed": 0,
+      "unit": "kmh",
+      "rotateSec": 4,
+      "items": [
+        { "id": "eng", "text": "ENG 56C", "label": "수온" },
+        { "id": "oil", "text": "OIL 52C", "label": "오일온" },
+        { "id": "bat", "text": "BAT 82%", "label": "배터리" },
+        { "id": "rng", "text": "RNG 826", "label": "주행가능거리" },
+        { "id": "tnk", "text": "TNK 51", "label": "연료량" }
+      ]
+    },
+    "notes": [
+      "실차 확인: 0x17 컨테이너 + 0x1A P / D3 + 0x1B 82 + 0x1C kmh",
+      "0x1C는 3글자 하드웨어 한계 — km/h 는 km/ 로 잘림 → kmh(3글자) 사용",
+      "P단 정차 모니터 v2.1은 호스트 시험 312/312 PASS · 실차 실행 전",
+      "6WB 0x17은 R0 길안내와 공용 — 병행 시 hud.on = 0101 02 1 hud 권장"
+    ]
+  },
+  "maneuvers": [
+    {
+      "id": "straight",
+      "label": "직진",
+      "en": "Straight",
+      "code": 36,
+      "codeText": "code 36 · STRAIGHT",
+      "shape": "straight",
+      "colorKey": "arrow",
+      "points": 7,
+      "bytes": 34,
+      "note": "기본 직진 화살표"
+    },
+    {
+      "id": "highwayStraight",
+      "label": "고속도로 직진",
+      "en": "Highway Straight",
+      "code": 36,
+      "codeText": "code 36 · STRAIGHT",
+      "shape": "highwayStraight",
+      "colorKey": "arrowHighway",
+      "points": 7,
+      "bytes": 34,
+      "note": "도로 단면 + 직진 화살표"
+    },
+    {
+      "id": "left",
+      "label": "좌회전",
+      "en": "Left",
+      "code": 7,
+      "codeText": "code 7 · TURN_LEFT",
+      "shape": "left",
+      "colorKey": "turnLeft",
+      "points": 6,
+      "bytes": 30,
+      "note": "비보호 좌회전 포함"
+    },
+    {
+      "id": "right",
+      "label": "우회전",
+      "en": "Right",
+      "code": 8,
+      "codeText": "code 8 · TURN_RIGHT",
+      "shape": "right",
+      "colorKey": "turnRight",
+      "points": 6,
+      "bytes": 30,
+      "note": "우회전"
+    },
+    {
+      "id": "uturn",
+      "label": "유턴",
+      "en": "U-Turn",
+      "code": 11,
+      "codeText": "code 11 · U_TURN_LEFT",
+      "shape": "uturn",
+      "colorKey": "uturn",
+      "points": 10,
+      "bytes": 46,
+      "note": "좌측 U턴"
+    },
+    {
+      "id": "highwayIn",
+      "label": "고속도로 진입",
+      "en": "IN",
+      "code": 14,
+      "codeText": "code 14 · ON_RAMP_SLIGHT_RIGHT",
+      "shape": "highwayIn",
+      "colorKey": "highwayIn",
+      "points": 6,
+      "bytes": 30,
+      "note": "IN 배지 · 2단계 ROI 판독"
+    },
+    {
+      "id": "highwayOut",
+      "label": "우측 진출",
+      "en": "OUT",
+      "code": 26,
+      "codeText": "code 26 · FORK_RIGHT",
+      "shape": "highwayOut",
+      "colorKey": "highwayOut",
+      "points": 6,
+      "bytes": 30,
+      "note": "OUT 배지 · 2단계 ROI 판독"
+    },
+    {
+      "id": "tg",
+      "label": "톨게이트",
+      "en": "TG",
+      "code": 36,
+      "codeText": "code 36 · STRAIGHT",
+      "shape": "tg",
+      "colorKey": "tollgate",
+      "points": 7,
+      "bytes": 34,
+      "note": "TG 배지 · 게이트"
+    },
+    {
+      "id": "fork",
+      "label": "분기",
+      "en": "Fork / Branch",
+      "code": 36,
+      "codeText": "code 36 · 전용 코드 없음",
+      "shape": "fork",
+      "colorKey": "fork",
+      "points": 7,
+      "bytes": 34,
+      "note": "두 갈래 화살표"
+    },
+    {
+      "id": "tunnel",
+      "label": "지하차도 직진",
+      "en": "Tunnel Straight",
+      "code": 36,
+      "codeText": "code 36 · STRAIGHT",
+      "shape": "tunnel",
+      "colorKey": "tunnel",
+      "points": 7,
+      "bytes": 34,
+      "note": "터널 아치 + 직진"
+    },
+    {
+      "id": "side",
+      "label": "지하차도 옆길",
+      "en": "Side Road",
+      "code": 26,
+      "codeText": "code 26 · FORK_RIGHT",
+      "shape": "side",
+      "colorKey": "sideRoad",
+      "points": 7,
+      "bytes": 34,
+      "note": "옆길로 우측 분기"
+    },
+    {
+      "id": "curve",
+      "label": "연속 커브",
+      "en": "Curved Road",
+      "code": 36,
+      "codeText": "code 36 · 전용 코드 없음",
+      "shape": "curve",
+      "colorKey": "curve",
+      "points": 6,
+      "bytes": 30,
+      "note": "S자 커브"
+    },
+    {
+      "id": "speed",
+      "label": "과속단속",
+      "en": "Speed Camera",
+      "code": "sign",
+      "codeText": "표지 · 0x18 상단 줄",
+      "shape": "speed",
+      "colorKey": "speed",
+      "points": 14,
+      "bytes": 62,
+      "note": "50 / 60 빨간 원 표지 (BMW SLI 스타일)"
+    },
+    {
+      "id": "lanes",
+      "label": "차선 안내",
+      "en": "Lanes · 4칸 강조",
+      "code": "lanes",
+      "codeText": "차선 행 · 4칸 강조",
+      "shape": "lanes",
+      "colorKey": "lanes",
+      "points": 16,
+      "bytes": 88,
+      "note": "4칸 중 활성 차선 강조"
+    }
+  ],
+  "verified": [
+    { "key": "0x17", "text": "6WB 컨테이너 표시 — <b>P · D3 · 82 kmh</b> 실차 확인" },
+    { "key": "0x1F", "text": "6WB 중앙 <b>빨간색 팔레트</b> 실차 확인" },
+    { "key": "0x1A / 0x1B / 0x1C", "text": "기어 · 속도 · 단위 글자 실차 확인 — <b>0x1C 3글자 한계</b> (km/h → km/ 잘림)" },
+    { "key": "R0", "text": "앞유리 HUD 길안내 직송 <b>56 answers · 0 errors</b> 실차 확인" },
+    { "key": "기어 코드", "text": "P=3 · R=2 · N=1 · D1=5 · D2=6 실측 (D3~D8은 값-4 외삽)" },
+    { "key": "nbt_knob", "text": "--send 페이로드 상한 <b>199B</b> (hex 398자)" }
+  ],
+  "unverified": [
+    { "key": "0x18 / 0x2C", "text": "상단 <b>286×42 px</b> · 메인 <b>286×115 px</b> — 커뮤니티 실측, 우리 F10 미검증" },
+    { "key": "팔레트 · 좌표", "text": "2D 컬러 벡터 <b>팔레트 번호(0~19)별 실제 색·좌표 매핑</b> 미확정 (FILL_COLOUR=4 잠정)" },
+    { "key": "최하단", "text": "<b>흰색 / 주황색(#FF9500) 2색</b>만 표현 가능 — 커뮤니티 실측" },
+    { "key": "hud_vector_2d.sh", "text": "호스트 모의시험만 완료 · <b>실차 실행 전</b>" },
+    { "key": "정차 모니터 v2.1", "text": "호스트 312/312 PASS · <b>실차 실행 전</b>" },
+    { "key": "D3~D8", "text": "기어 코드 값-4 외삽 — 2단 위 미확인" }
+  ],
+  "voiceCommands": [
+    { "say": "전체 화살표 하늘색으로", "changes": "화살표 색", "key": "colors.arrow 외" },
+    { "say": "IN / OUT 연두색으로", "changes": "고속도로 배지 화살표 색", "key": "colors.highwayIn, highwayOut" },
+    { "say": "아래 바 주황색으로", "changes": "최하단 바 스타일·색 (흰/주황만)", "key": "hud.bottomBand.style, colors.bottomBar" },
+    { "say": "정차 모니터 수온·오일만", "changes": "P단 정차 모니터 순환 항목", "key": "gauge.parked.items" },
+    { "say": "속도 표지 70으로", "changes": "상단 0x18 속도 제한 표지", "key": "hud.sample.speedLimit" },
+    { "say": "6WB 단위 kph로", "changes": "0x1C 단위 (3글자 이하)", "key": "gauge.driving.unit" }
+  ],
+  "conf": {
+    "gear_6wb": {
+      "SLOT_DIR": "/var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a",
+      "NBT_KNOB": "",
+      "GEAR_FILE": "/fs/ram3/nbt-aa-gear",
+      "TRIP_FILE": "/fs/ram3/nbt-aa-trip",
+      "GEAR_FORMAT": "D1",
+      "CENTER_FIELD": "gear",
+      "PARKED_MONITOR": 1,
+      "PARKED_MONITOR_ROTATE_SEC": 4,
+      "PARKED_MONITOR_ITEMS": "eng,oil,bat,rng,tnk",
+      "SPEED_UNIT": "kmh",
+      "POLL_INTERVAL": 1,
+      "FORCE_REFRESH_SEC": 30,
+      "STALE_SPEED_SEC": 60,
+      "KILL_FILE": "/fs/ram3/gear-6wb-off",
+      "STATE_FILE": "/fs/ram3/gear-6wb.state"
+    },
+    "hud_palette": {
+      "SLOT_DIR": "/var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a",
+      "NBT_KNOB": "",
+      "HUD_DST": "0101",
+      "HUD_FBLOCK": "82",
+      "HUD_INST": "02",
+      "HUD_CONTAINER": "17",
+      "HUD_AREA": "1f",
+      "SHAPE": "arrow",
+      "ARROW_CX": 88,
+      "ARROW_TOP": 40,
+      "ARROW_BOTTOM": 108,
+      "ARROW_HEAD_W": 44,
+      "ARROW_HEAD_H": 28,
+      "ARROW_STEM_W": 18,
+      "BAR_X1": 44,
+      "BAR_Y1": 66,
+      "BAR_X2": 132,
+      "BAR_Y2": 88,
+      "FILL_COLOUR": 4,
+      "LINE_COLOUR": 4,
+      "LINE_WIDTH": 0,
+      "ITEM_START": 128
+    }
+  }
+}</script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- helpers ---------------- */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function r(n) { return Math.round(n * 10) / 10; }
+
+  /* sharp geometric arrowhead: tip = end + dir*len, base centered at end */
+  function headAt(ex, ey, dx, dy, len, half) {
+    var m = Math.hypot(dx, dy) || 1;
+    var ux = dx / m, uy = dy / m;
+    var tx = ex + ux * len, ty = ey + uy * len;
+    var px = -uy * half, py = ux * half;
+    return r(tx) + ',' + r(ty) + ' ' + r(ex + px) + ',' + r(ey + py) + ' ' + r(ex - px) + ',' + r(ey - py);
+  }
+
+  /* ---------------- BMW geometric vector shapes (viewBox 0 0 120 120) ---------------- */
+  function shapeInner(T, m) {
+    var C = T.colors;
+    var col = C[m.colorKey] || C.arrow;
+    var dim = C.hudDim;
+    function badge(txt, x, w, y, h, fs, ls) {
+      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="' + C.badgeBg + '"/>' +
+        '<text x="' + (x + w / 2) + '" y="' + r(y + h / 2 + fs * 0.36) + '" text-anchor="middle" font-size="' + fs +
+        '" font-weight="800" letter-spacing="' + (ls || 1) + '" fill="' + C.badgeText +
+        '" font-family="Arial, Helvetica, sans-serif">' + txt + '</text>';
+    }
+    switch (m.shape) {
+      case 'straight':
+        return '<polygon points="60,7 98,48 73,48 73,113 47,113 47,48 22,48" fill="' + col + '"/>';
+      case 'highwayStraight':
+        return '<path d="M7 113 L25 13 H95 L113 113" fill="none" stroke="' + dim + '" stroke-width="4.5" stroke-linejoin="miter" opacity=".8"/>' +
+          '<path d="M60 17 V113" fill="none" stroke="' + dim + '" stroke-width="3.5" stroke-dasharray="8 7" opacity=".65"/>' +
+          '<polygon points="60,27 86,56 69,56 69,105 51,105 51,56 34,56" fill="' + col + '"/>';
+      case 'left':
+        return '<path d="M82 113 V44 H42" fill="none" stroke="' + col + '" stroke-width="14" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(42, 44, -1, 0, 34, 20) + '" fill="' + col + '"/>';
+      case 'right':
+        return '<path d="M38 113 V44 H78" fill="none" stroke="' + col + '" stroke-width="14" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(78, 44, 1, 0, 34, 20) + '" fill="' + col + '"/>';
+      case 'uturn':
+        return '<path d="M38 113 V58 C38 36 82 36 82 58 V84" fill="none" stroke="' + col + '" stroke-width="14" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(82, 84, 0, 1, 28, 20) + '" fill="' + col + '"/>';
+      case 'highwayIn':
+        return badge('IN', 26, 68, 2, 27, 17) +
+          '<path d="M32 115 V100 L68 64 H72" fill="none" stroke="' + col + '" stroke-width="11" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(72, 64, 1, 0, 30, 18) + '" fill="' + col + '"/>';
+      case 'highwayOut':
+        return badge('OUT', 14, 92, 2, 27, 14) +
+          '<path d="M42 115 V54 Q42 44 52 44 H72" fill="none" stroke="' + col + '" stroke-width="12" stroke-linejoin="round" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(72, 44, 1, 0, 30, 18) + '" fill="' + col + '"/>';
+      case 'tg':
+        return badge('TG', 26, 68, 2, 27, 17) +
+          '<rect x="7" y="37" width="106" height="10" rx="2" fill="' + col + '" opacity=".92"/>' +
+          '<rect x="13" y="47" width="9" height="46" fill="' + dim + '" opacity=".8"/>' +
+          '<rect x="98" y="47" width="9" height="46" fill="' + dim + '" opacity=".8"/>' +
+          '<polygon points="60,55 82,80 68,80 68,115 52,115 52,80 38,80" fill="' + col + '"/>';
+      case 'fork':
+        return '<path d="M60 115 V76" fill="none" stroke="' + col + '" stroke-width="12" stroke-linecap="butt"/>' +
+          '<path d="M60 78 L34 50" fill="none" stroke="' + col + '" stroke-width="11" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<path d="M60 78 L86 50" fill="none" stroke="' + col + '" stroke-width="11" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(34, 50, -26, -28, 24, 15) + '" fill="' + col + '"/>' +
+          '<polygon points="' + headAt(86, 50, 26, -28, 24, 15) + '" fill="' + col + '"/>';
+      case 'tunnel':
+        return '<path d="M13 110 V64 Q13 21 60 21 Q107 21 107 64 V110" fill="none" stroke="' + dim + '" stroke-width="6" stroke-linejoin="miter" opacity=".85"/>' +
+          '<polygon points="60,41 83,66 68,66 68,106 52,106 52,66 37,66" fill="' + col + '"/>';
+      case 'side':
+        return '<path d="M5 110 V76 Q5 46 31 46 Q57 46 57 76 V110" fill="none" stroke="' + dim + '" stroke-width="5.5" opacity=".85"/>' +
+          '<polygon points="31,56 46,73 38,73 38,106 24,106 24,73 16,73" fill="' + col + '" opacity=".92"/>' +
+          '<path d="M63 97 H94 V62" fill="none" stroke="' + col + '" stroke-width="10" stroke-linejoin="miter" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(94, 62, 0, -1, 28, 16) + '" fill="' + col + '"/>';
+      case 'curve':
+        return '<path d="M40 115 Q40 88 60 76 Q80 64 80 42" fill="none" stroke="' + col + '" stroke-width="13" stroke-linecap="butt"/>' +
+          '<polygon points="' + headAt(80, 42, 0, -1, 30, 19) + '" fill="' + col + '"/>';
+      case 'speed':
+        return '<circle cx="48" cy="48" r="30" fill="' + C.speedBg + '" stroke="' + C.speedRing + '" stroke-width="7"/>' +
+          '<text x="48" y="58" text-anchor="middle" font-size="27" font-weight="900" fill="' + C.speedInk + '" font-family="ui-monospace, Menlo, monospace">60</text>' +
+          '<circle cx="94" cy="91" r="17" fill="' + C.speedBg + '" stroke="' + C.speedRing + '" stroke-width="4.5"/>' +
+          '<text x="94" y="97" text-anchor="middle" font-size="14" font-weight="900" fill="' + C.speedInk + '" font-family="ui-monospace, Menlo, monospace">50</text>';
+      case 'lanes': {
+        var active = (T.hud.sample.activeLanes || [2]);
+        var out = '';
+        for (var i = 0; i < 4; i++) {
+          var fill = active.indexOf(i) >= 0 ? C.laneActive : C.laneInactive;
+          out += '<rect x="' + (8 + i * 27) + '" y="26" width="20" height="76" rx="4" fill="' + fill + '"/>';
+        }
+        out += '<path d="M33 34 V96 M60 34 V96 M87 34 V96" stroke="' + dim + '" stroke-width="2" stroke-dasharray="4 4" opacity=".5"/>';
+        return out;
+      }
+    }
+    return '';
+  }
+
+  /* ---------------- HUD preview ---------------- */
+  var hudTimer = null, gaugeTimer = null, curTheme = null, curSource = '';
+
+  function renderHud(T) {
+    var C = T.colors, H = T.hud, S = H.sample, UB = H.upperBand, MA = H.mainArea, BB = H.bottomBand;
+
+    $('hudTag').textContent = T.evidence.hudGeometryTag;
+    $('b18label').textContent = UB.id;
+    $('b18size').textContent = UB.w + '×' + UB.h + ' px';
+    $('b2clabel').textContent = MA.id;
+    $('b2csize').textContent = MA.w + '×' + MA.h + ' px';
+    $('bottomLimitText').textContent = '(' + (BB.allowedNames || []).join(' / ') + '만)';
+
+    var segCount = Math.max(1, Number(BB.segments) || 12);
+    var orangeN = Number(BB.orangeSegments);
+    if (isNaN(orangeN)) orangeN = Math.ceil(segCount * 0.66);
+
+    var bw = 274, bx = 6, by = 150, bh = 11;
+    var bars = '';
+    if (BB.style === 'segments') {
+      var gap = 2.5;
+      var sw = (bw - gap * (segCount - 1)) / segCount;
+      for (var i = 0; i < segCount; i++) {
+        var c = i < orangeN ? C.bottomBar : C.bottomBarAlt;
+        bars += '<rect x="' + r(bx + i * (sw + gap)) + '" y="' + by + '" width="' + r(sw) + '" height="' + bh + '" rx="1.5" fill="' + c + '"/>';
+      }
+    } else if (BB.style === 'solid') {
+      bars = '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="2" fill="' + C.bottomBar + '"/>';
+    } else if (BB.style === 'split') {
+      var half = bw * 0.5;
+      bars = '<rect x="' + bx + '" y="' + by + '" width="' + r(half) + '" height="' + bh + '" rx="2" fill="' + C.bottomBar + '"/>' +
+        '<rect x="' + r(bx + half) + '" y="' + by + '" width="' + r(half) + '" height="' + bh + '" rx="2" fill="' + C.bottomBarAlt + '"/>';
+    }
+
+    /* lanes mini (right side of main area) */
+    var lanesHtml = '';
+    var nLanes = Number(S.lanes) || 4;
+    var active = S.activeLanes || [2];
+    var lx0 = 204, lw = 15, lg = 4, ly = 101, lh = 38;
+    for (var li = 0; li < nLanes; li++) {
+      var lc = active.indexOf(li) >= 0 ? C.laneActive : C.laneInactive;
+      lanesHtml += '<rect x="' + (lx0 + li * (lw + lg)) + '" y="' + ly + '" width="' + lw + '" height="' + lh + '" rx="3" fill="' + lc + '"/>';
+    }
+
+    var prog = Math.max(0, Math.min(1, Number(S.progress) || 0));
+    var pw = 174;
+
+    var svg = '' +
+      '<svg viewBox="0 0 286 170" class="hud-svg" role="img" aria-label="F10 앞유리 HUD 미리보기">' +
+      '<defs><pattern id="hg" width="8" height="8" patternUnits="userSpaceOnUse">' +
+      '<path d="M8 0H0V8" fill="none" stroke="' + C.hudGrid + '" stroke-width="0.5"/></pattern></defs>' +
+
+      /* ---- 0x18 upper band ---- */
+      '<rect x="0" y="0" width="286" height="42" rx="4" fill="' + C.hudBg + '" stroke="' + C.hudBezel + '" stroke-width="1.2"/>' +
+      '<rect x="1" y="1" width="284" height="40" rx="3.5" fill="url(#hg)" opacity=".9"/>' +
+      '<text x="281" y="10" text-anchor="end" font-size="6.5" fill="' + C.hudDim + '" font-family="ui-monospace, Menlo, monospace">' + esc2(UB.id) + '</text>' +
+      /* BMW SLI speed-limit sign: white disc, sharp red ring, bold dark numeral */
+      '<circle cx="25" cy="23" r="13.5" fill="' + C.speedBg + '" stroke="' + C.speedRing + '" stroke-width="4"/>' +
+      '<text x="25" y="28" text-anchor="middle" font-size="11.5" font-weight="900" fill="' + C.speedInk + '" font-family="ui-monospace, Menlo, monospace">' + esc2(S.speedLimit) + '</text>' +
+      '<text x="47" y="18" font-size="' + S.streetFontSize + '" font-weight="700" fill="' + C.streetText + '">' + esc2(S.streetText) + '</text>' +
+      '<text x="47" y="33" font-size="' + S.cameraFontSize + '" fill="' + C.cameraText + '" font-family="ui-monospace, Menlo, monospace">' + esc2(S.cameraText) + '</text>' +
+      /* small camera glyph */
+      '<rect x="256" y="26" width="18" height="11" rx="2.2" fill="' + C.speedCam + '" opacity=".92"/>' +
+      '<circle cx="265" cy="31.5" r="2.8" fill="' + C.hudBg + '"/>' +
+      '<rect x="261" y="23.5" width="7" height="3" rx="1" fill="' + C.speedCam + '" opacity=".92"/>' +
+
+      /* ---- 0x2C main area ---- */
+      '<rect x="0" y="50" width="286" height="115" rx="4" fill="' + C.hudBg + '" stroke="' + C.hudBezel + '" stroke-width="1.2"/>' +
+      '<rect x="1" y="51" width="284" height="113" rx="3.5" fill="url(#hg)" opacity=".9"/>' +
+      '<text x="281" y="59.5" text-anchor="end" font-size="6.5" fill="' + C.hudDim + '" font-family="ui-monospace, Menlo, monospace">' + esc2(MA.id) + '</text>' +
+      /* arrow slot */
+      '<g id="hudArrowSlot"></g>' +
+      /* right column: label, distance, progress bar, current name + code */
+      '<text x="104" y="66" font-size="7" fill="' + C.hudDim + '">다음 안내까지</text>' +
+      '<text x="104" y="88" font-size="' + S.distanceFontSize + '" font-weight="800" fill="' + C.distanceText + '" font-family="ui-monospace, Menlo, monospace" letter-spacing="-0.5">' + esc2(S.distanceText) + '</text>' +
+      '<rect x="104" y="94" width="' + pw + '" height="4.5" rx="2.25" fill="' + C.progressTrack + '"/>' +
+      '<rect x="104" y="94" width="' + r(pw * prog) + '" height="4.5" rx="2.25" fill="' + C.progressFill + '"/>' +
+      '<text id="hudCurLabel" x="104" y="115" font-size="11.5" font-weight="700" fill="' + C.ice + '">직진</text>' +
+      '<text id="hudCurCode" x="104" y="126" font-size="6.8" fill="' + C.hudDim + '" font-family="ui-monospace, Menlo, monospace">code 36 · STRAIGHT</text>' +
+      lanesHtml +
+      /* bottom band + dashed 2-colour limit annotation */
+      '<text x="7" y="146.5" font-size="6" fill="' + C.accent + '" opacity=".95">최하단 2색 제한 · 흰/주황</text>' +
+      '<rect x="3.5" y="147" width="279" height="16.5" rx="3" fill="none" stroke="' + C.accent + '" stroke-width="0.9" stroke-dasharray="3 2.4" opacity=".85"/>' +
+      bars +
+      '</svg>';
+
+    $('hudPreview').innerHTML = svg;
+
+    /* cycling arrows */
+    var order = (S.cycleOrder || []).map(function (id) {
+      return (T.maneuvers || []).filter(function (m) { return m.id === id; })[0];
+    }).filter(Boolean);
+    if (!order.length) order = T.maneuvers || [];
+    var idx = 0;
+    function showArrow(m) {
+      var slot = $('hudArrowSlot');
+      if (!slot || !m) return;
+      slot.innerHTML = '<svg x="14" y="56" width="78" height="87" viewBox="0 0 120 120" overflow="visible">' + shapeInner(T, m) + '</svg>';
+      var nm = $('hudCurName'); if (nm) nm.textContent = m.label;
+      var lb = $('hudCurLabel'); if (lb) lb.textContent = m.label;
+      var cd = $('hudCurCode'); if (cd) cd.textContent = m.codeText || '';
+    }
+    var first = order.filter(function (m) { return m.id === 'straight'; })[0] || order[0];
+    showArrow(first);
+    idx = order.indexOf(first);
+    if (hudTimer) clearInterval(hudTimer);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce && order.length > 1) {
+      hudTimer = setInterval(function () {
+        idx = (idx + 1) % order.length;
+        showArrow(order[idx]);
+      }, Math.max(1200, Number(S.cycleManeuversMs) || 3200));
+    }
+
+    $('hudNotes').innerHTML = (H.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+  }
+  function esc2(s) { return esc(s); }
+
+  /* ---------------- 6WB gauge preview ---------------- */
+  function unit3(u) {
+    var s = String(u == null ? '' : u).trim().toLowerCase();
+    if (!s || s.length > 3) return 'kmh';
+    return s;
+  }
+
+  function renderGauge(T) {
+    var C = T.colors, G = T.gauge;
+    var D = G.driving, P = G.parked;
+    var du = unit3(D.unit), pu = unit3(P.unit || D.unit);
+
+    /* driving panel */
+    $('gaugeDriving').innerHTML =
+      '<div class="gauge-cap"><span class="led"></span> 주행 모드 <span class="chip-mini">0x17 · 6WB 중앙</span></div>' +
+      '<div class="gauge-frame" style="--gtext:' + C.gaugeText + ';--gaccent:' + C.gaugeAccent + '">' +
+        '<div class="m-bar"></div>' +
+        '<div class="g-row">' +
+          '<div class="g-cell wide"><span class="g-tag">0x1A · 기어</span><span class="g-gear">' + esc(D.gear) + '</span></div>' +
+          '<div class="g-div"></div>' +
+          '<div class="g-cell"><span class="g-tag">0x1B · 속도</span><span class="g-speed">' + esc(D.speed) + '</span></div>' +
+          '<div class="g-div"></div>' +
+          '<div class="g-cell limit"><span class="g-tag">0x1C · ' + esc(D.unitMaxChars || 3) + '글자 한계</span><span class="g-unit">' + esc(du) + '</span></div>' +
+        '</div>' +
+      '</div>';
+
+    /* parked monitor panel */
+    var items = P.items || [];
+    var pills = items.map(function (it, i) {
+      return '<span class="p-pill" data-i="' + i + '">' + esc(it.text) + '</span>';
+    }).join('');
+    $('gaugeParked').innerHTML =
+      '<div class="gauge-cap"><span class="led park"></span> P단 정차 모니터 <span class="chip-mini">v2.1 · ' + esc(P.rotateSec) + '초 순환</span></div>' +
+      '<div class="gauge-frame" style="--gtext:' + C.gaugeText + ';--gaccent:' + C.gaugeAccent + '">' +
+        '<div class="m-bar"></div>' +
+        '<div class="g-row">' +
+          '<div class="g-cell wide"><span class="g-tag">0x1A · 순환</span><span class="g-item" id="gpItem">' + esc(items.length ? items[0].text : '—') + '</span><span class="g-item-label" id="gpLabel">' + esc(items.length ? items[0].label : '') + '</span></div>' +
+          '<div class="g-div"></div>' +
+          '<div class="g-cell"><span class="g-tag">0x1B · 속도</span><span class="g-speed">' + esc(P.speed) + '</span></div>' +
+          '<div class="g-div"></div>' +
+          '<div class="g-cell limit"><span class="g-tag">0x1C · 단위</span><span class="g-unit">' + esc(pu) + '</span></div>' +
+        '</div>' +
+        '<div class="pills" id="gpPills" aria-label="정차 모니터 순환 항목">' + pills + '</div>' +
+      '</div>';
+
+    if (gaugeTimer) clearInterval(gaugeTimer);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (items.length) {
+      var gi = 0;
+      function setPill(i) {
+        gi = i;
+        var it = items[i];
+        var el = $('gpItem'), lb = $('gpLabel'), pillsEl = $('gpPills');
+        if (el) { el.textContent = it.text; el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
+        if (lb) lb.textContent = it.label || '';
+        if (pillsEl) {
+          var arr = pillsEl.querySelectorAll('.p-pill');
+          for (var k = 0; k < arr.length; k++) arr[k].classList.toggle('active', k === i);
+        }
+      }
+      setPill(0);
+      if (!reduce && items.length > 1) {
+        gaugeTimer = setInterval(function () { setPill((gi + 1) % items.length); }, Math.max(1000, (Number(P.rotateSec) || 4) * 1000));
+      }
+    }
+
+    $('gaugeNotes').innerHTML = (G.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
+  }
+
+  /* ---------------- gallery ---------------- */
+  function renderGallery(T) {
+    var grid = $('maneuverGrid');
+    grid.innerHTML = (T.maneuvers || []).map(function (m) {
+      var C = T.colors;
+      var col = (m.shape === 'speed') ? C.speedRing : (m.shape === 'lanes' ? C.laneActive : (C[m.colorKey] || C.arrow));
+      var bytes = Number(m.bytes) || 0;
+      return '<article class="m-card" style="--mc:' + col + '" title="' + esc(m.note || m.label) + '">' +
+        '<div class="m-ico"><svg viewBox="0 0 120 120" role="img" aria-label="' + esc(m.label) + '">' + shapeInner(T, m) + '</svg></div>' +
+        '<div class="m-name">' + esc(m.label) + '</div>' +
+        '<div class="m-en">' + esc(m.en) + '</div>' +
+        '<div class="m-meta">' +
+          '<span class="m-code">' + esc(m.codeText || '') + '</span>' +
+          '<span class="m-byte" title="nbt_knob --send 상한 199B · 예상 2D 벡터 페이로드 ' + bytes + 'B">≤199B · ~' + bytes + 'B</span>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+    $('maneuverCount').textContent = (T.maneuvers || []).length + '종';
+  }
+
+  /* ---------------- evidence / voice ---------------- */
+  function renderEvidence(T) {
+    $('verifiedTitle').textContent = T.evidence.verifiedTitle;
+    $('unverifiedTitle').textContent = T.evidence.unverifiedTitle;
+    $('verifiedList').innerHTML = (T.verified || []).map(function (v) {
+      return '<li><span class="ev-key">' + esc(v.key) + '</span><span class="ev-text">' + v.text + '</span></li>';
+    }).join('');
+    $('unverifiedList').innerHTML = (T.unverified || []).map(function (v) {
+      return '<li><span class="ev-key">' + esc(v.key) + '</span><span class="ev-text">' + v.text + '</span></li>';
+    }).join('');
+    $('voiceList').innerHTML = (T.voiceCommands || []).map(function (v) {
+      return '<li class="voice-item"><div class="v-say">“' + esc(v.say) + '”</div>' +
+        '<div class="v-change"><span>' + esc(v.changes) + '</span><span class="v-key">' + esc(v.key) + '</span></div></li>';
+    }).join('');
+  }
+
+  /* ---------------- .conf builders ---------------- */
+  function confUnit(T) { return unit3(T.gauge.driving.unit); }
+
+  function buildGearConf(T) {
+    var c = {};
+    var src = (T.conf && T.conf.gear_6wb) || {};
+    Object.keys(src).forEach(function (k) { c[k] = src[k]; });
+    var items = (T.gauge.parked.items || []).map(function (i) { return i.id; }).filter(Boolean);
+    c.PARKED_MONITOR = items.length ? '1' : '0';
+    if (items.length) c.PARKED_MONITOR_ITEMS = items.join(',');
+    c.PARKED_MONITOR_ROTATE_SEC = String(T.gauge.parked.rotateSec);
+    c.SPEED_UNIT = confUnit(T);
+
+    var order = ['SLOT_DIR', 'NBT_KNOB', 'GEAR_FILE', 'TRIP_FILE', 'GEAR_FORMAT', 'CENTER_FIELD',
+      'PARKED_MONITOR', 'PARKED_MONITOR_ROTATE_SEC', 'PARKED_MONITOR_ITEMS', 'SPEED_UNIT',
+      'POLL_INTERVAL', 'FORCE_REFRESH_SEC', 'STALE_SPEED_SEC', 'KILL_FILE', 'STATE_FILE'];
+    var lines = [
+      '# ============================================================================',
+      '#  gear_6wb.conf — F10 6WB 계기판(82/00) 기어·속도 표시 설정',
+      '#  F10 HUD Studio 생성 · 테마 ' + T.version + ' · ' + T.updatedAt + ' · ' + (T.themeName || ''),
+      '#  형식: KEY=VALUE (한 줄에 하나) · 수정 후에는 데몬을 다시 시작하세요',
+      '# ============================================================================',
+      ''
+    ];
+    order.forEach(function (k) { if (c[k] !== undefined) lines.push(k + '=' + c[k]); });
+    Object.keys(c).forEach(function (k) { if (order.indexOf(k) < 0) lines.push(k + '=' + c[k]); });
+    lines.push('');
+    lines.push('# --- P단 정차 모니터 순환 항목 (hud-theme.json) ---');
+    (T.gauge.parked.items || []).forEach(function (it) {
+      lines.push('#  ' + it.id + ' = "' + it.text + '" (' + it.label + ')');
+    });
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  function buildHudConf(T) {
+    var src = (T.conf && T.conf.hud_palette) || {};
+    var order = ['SLOT_DIR', 'NBT_KNOB', 'HUD_DST', 'HUD_FBLOCK', 'HUD_INST', 'HUD_CONTAINER', 'HUD_AREA',
+      'SHAPE', 'ARROW_CX', 'ARROW_TOP', 'ARROW_BOTTOM', 'ARROW_HEAD_W', 'ARROW_HEAD_H', 'ARROW_STEM_W',
+      'BAR_X1', 'BAR_Y1', 'BAR_X2', 'BAR_Y2', 'FILL_COLOUR', 'LINE_COLOUR', 'LINE_WIDTH', 'ITEM_START'];
+    var C = T.colors;
+    var lines = [
+      '# ============================================================================',
+      '#  hud_palette.conf — F10 앞유리 HUD(0101/82/02) 2D 벡터 프로토타입 설정',
+      '#  F10 HUD Studio 생성 · 테마 ' + T.version + ' · ' + T.updatedAt + ' · ' + (T.themeName || ''),
+      '#  · 호스트 모의시험만 완료 — 실차 HUD 표시/좌표/색은 아직 미검증',
+      '#  · 커뮤니티 실측 캔버스: 0x18 286x42 / 0x2C 286x115 / 최하단 흰·주황 2색 (우리 F10 미검증)',
+      '# ============================================================================',
+      ''
+    ];
+    order.forEach(function (k) { if (src[k] !== undefined) lines.push(k + '=' + src[k]); });
+    Object.keys(src).forEach(function (k) { if (order.indexOf(k) < 0) lines.push(k + '=' + src[k]); });
+    lines.push('');
+    lines.push('# --- 테마 색 참고 (hud-theme.json 색상은 화면 미리보기용) ---');
+    lines.push('#  arrow=' + C.arrow + '  highwayIn=' + C.highwayIn + '  highwayOut=' + C.highwayOut +
+      '  laneActive=' + C.laneActive + '  bottomBar=' + C.bottomBar + '/#FFFFFF 전용');
+    lines.push('#  ※ 팔레트 번호(0~19)별 실제 색은 실차 미확정 — FILL_COLOUR=' + src.FILL_COLOUR + ' 는 잠정값입니다.');
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  function download(name, text) {
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+
+  function renderConf(T) {
+    var gearText = buildGearConf(T);
+    var hudText = buildHudConf(T);
+    $('confPreview').textContent = '### gear_6wb.conf ###\n' + gearText + '\n\n### hud_palette.conf ###\n' + hudText;
+    $('dlGear').onclick = function () { download('gear_6wb.conf', gearText); };
+    $('dlHud').onclick = function () { download('hud_palette.conf', hudText); };
+  }
+
+  /* ---------------- apply theme ---------------- */
+  function applyCssVars(T) {
+    var C = T.colors, s = document.documentElement.style;
+    var map = {
+      '--bg': C.pageBg, '--surface': C.pageSurface, '--surface2': C.pageSurface2,
+      '--line': C.pageLine, '--line2': C.pageLine2, '--text': C.pageText, '--muted': C.pageMuted,
+      '--cyan': C.accent, '--bmw': C.bmwBlue, '--m-blue': C.mBlue, '--m-violet': C.mViolet,
+      '--m-red': C.mRed, '--amber': C.warn, '--red': C.danger, '--green': C.ok
+    };
+    Object.keys(map).forEach(function (k) { if (map[k]) s.setProperty(k, map[k]); });
+  }
+
+  function render(T, source) {
+    curTheme = T; curSource = source;
+    applyCssVars(T);
+
+    if (T.title) { document.title = T.title; $('pageTitle').textContent = T.title; }
+    $('pageSubtitle').textContent = T.subtitle || '';
+    $('sourceTag').textContent = T.source || '';
+    $('themeName').textContent = T.themeName || '';
+    $('updatedTag').textContent = '갱신 ' + (T.updatedAt || '');
+    var st = $('themeStatus');
+    if (source === 'hud-theme.json') { st.textContent = 'hud-theme.json LIVE'; st.classList.add('live'); }
+    else { st.textContent = '내장 기본 테마 (로컬 미리보기)'; st.classList.add('live'); }
+
+    renderHud(T);
+    renderGauge(T);
+    renderGallery(T);
+    renderEvidence(T);
+    renderConf(T);
+  }
+
+  function boot() {
+    var fallback = JSON.parse($('theme-fallback').textContent);
+    if (typeof fetch !== 'function') { render(fallback, 'fallback'); return; }
+    fetch('hud-theme.json', { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (T) { render(T, 'hud-theme.json'); })
+      .catch(function () { render(fallback, 'fallback'); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
