@@ -1,0 +1,4350 @@
+================================================================
+F10 HUD v1.0.19 / NaviHUD v2.1.3 — GEMINI FULL DESIGN PACK
+Single-file sanitized bundle for direct URL reading (0 secrets / 0 PII)
+Updated: 2026-12-31
+================================================================
+
+
+
+#################### BEGIN FILE: review/00_PROJECT_STATUS.md ####################
+# F10 HUD 직송 프로젝트 — 현황 (2026-12-31 기준)
+
+> **이 `review/` 폴더는 제3자 교차 검증(제미나이 엔터프라이즈)용 정제 문서입니다.**
+> 공개 저장소이므로 API 키·토큰, 개인정보, 내부 접속 정보, 로컬 절대경로, 실차 원본 사진·진단 데이터는 모두 제외했습니다.
+> 최신 기준 버전: **AllInOne Installer v1.0.19**(차량) · **NaviHUD v2.1.3, versionCode 34**(앱).
+
+---
+
+## 1. 프로젝트 개요
+
+BMW F10(520d)의 앞유리 HUD와 6WB 계기판 중앙 표시를, 별도 개조 없이 **차량 헤드유닛 안에서 렌더링한 비트맵을 직접 전송**하는 직송 HUD 시스템입니다.
+
+### 두 축
+
+| 축 | 실행 위치 | 핵심 구성 | 하는 일 |
+|---|---|---|---|
+| **차량 키트** — `AllInOne Installer` | 차량 헤드유닛 (QNX 6.5 x86 · Python 2.7.2 `-S`) | `render_packet_3zone.py`(3존 렌더러), `f10_hud_navi_udp_daemon.py`(`navi_live`), `hud_mode_auto.py`(HUD 전송 데몬), `aux_gauge_21d.py`(하단 벡터 게이지), `atlas/*.bin`(사전 베이크 아틀라스), `f10_f303_watchdog.sh`, 설치기 | HUD 표시 패킷(R0 JSON)을 받아 `0x18`(286×42)·`0x2C`(286×115) **NBT_RLE32** 비트맵과 하단 `0x23` 보조 게이지를 렌더 → NBT DSI/MOST로 전송, 6WB 계기판 표시 |
+| **Android 앱** — `NaviHUD` | 안드로이드 폰 (minSdk 26 / targetSdk 34) | Kotlin 앱 + 접근성 서비스 (`NaviHudParser`, `AccessibilityFrameAnalyzer`, `AccessibilityScreenshotEngine`, `R0DemoUploader`, `HudUdpSender`, `QuickAutoUploader` 등) | 네이버지도 안내 화면(전체 화면·위치 가변 PIP 창)을 접근성 노드·프레임으로 읽어 회전 방향·거리·진행률·회전교차로 출구/각도를 판독 → R0 페이로드로 직렬화 → UDP 47800 전송 + 온디바이스 데모 파일 기록 |
+
+### 데이터 흐름
+
+```
+네이버지도 안내 화면
+   ↓ (접근성 노드 + 스크린샷 판독)
+NaviHUD  ── HudDisplayPacket (schema navihud-hud-display-v1, R0 ≤ 590 B/변형)
+   ↓  UDP 47800  또는  차량 온디바이스 데모 파일 (/fs/ram3/nbt-cluster-demo)
+navi_live (f10_hud_navi_udp_daemon.py)  → normalize →  렌더러 (render_packet_3zone.py)
+   ↓
+0x18 (286×42, 상단 바) · 0x2C (286×115, 3존 HUD) · 0x23 (하단 8 px BMW 오렌지 진행 바)
+   ↓
+NBT DSI/MOST → 앞유리 HUD · 6WB 계기판 중앙
+```
+
+- 레이어: `0x18` = 상단(목적지/남은 시간·거리/안전 배지), `0x2C` = 메인(3D 화살표·거리·회전 배지·다음 턴·속도 링·단속/카메라 배지·차선 행), `0x23` = 하단 보조 게이지(별도 벡터, `0xC05` 아님). `0x17`/`0x26` 은 공유 부모 유지 레이어.
+- 아틀라스: 65 families(기본 41 + 회전교차로 24방향) · **413 sprites** · **9 glyph styles**(`kr20` 포함).
+
+---
+
+## 2. 3자 역할 분담
+
+| 담당 | 역할 | 담당 범위 |
+|---|---|---|
+| **피클** (메인 실행) | 빌드·검증·배포 | 빌드, 전수 테스트, 아틀라스 베이크, ZIP/APK 패키징, 비공개 허브/GitHub 동기화, 실차 테스트 스크립트, 5분 무토큰 감시 |
+| **ChatGPT** (인식·진단) | 비공개 진단 데이터 분석 + `NaviHUD` 화면 인식 개선 | `NaviHUD` 화면 인식 개선, 비공개 진단 데이터 분석, 설계 및 후보 패치 작성 |
+| **제미나이 엔터프라이즈** (디자인 + 교차 검증) | **HUD 디자인 전담 (+ 교차 검증)** | `0x18`(286×42)·`0x2C`(286×115)·`0x23`(208×32) **레이아웃/배치, 화살표 모양, 크기, 여백, 폰트, 색상, `render_packet_3zone.py` 디자인 설계 전담**. 그와 함께 변경 코드·diff·설계의 치명/높음/중간/낮음 결함, QNX 6.5 / Python 2.7 호환성, 데이터 손실·롤백 누락·엣지 케이스 교차 검증 |
+
+> 비공개 작업 허브(노트·아티팩트·진단 수집)는 인증 키가 필요하며, 이 공개 문서에는 주소·키·원본 진단 데이터를 싣지 않습니다.
+
+---
+
+## 3. 최신 버전 상태 (2026-12-31)
+
+### 3.1 차량 — AllInOne Installer v1.0.19
+
+- ZIP: **87 파일 · 1,982,558 B**, `testzip()` OK, `__pycache__`/`*.pyc` 0, 비밀값 0, `staging_checksums.txt` 23파일 전수 일치.
+- 변경 26 · 추가 2 · 제거 0 (나머지 59파일은 v1.0.18과 바이트 동일).
+- 호스트 검증 합계: **6,290 PASS / 0 FAIL** (13개 스위트·자체 시험 합산, 최종 ZIP 재추출 폴더에서 실행).
+
+| 구성요소 | 버전 / 상태 | 핵심 변경 |
+|---|---|---|
+| `render_packet_3zone.py` + 아틀라스 | v1.0.19 | **`0x18` kr20**: ETA 제거·중복 km 제거 → `3시간 19분 · 264km` (안전 배지 동시 표시 시 `199분 · 264km` 자동 압축). **`0x2C` 다음 턴 2×**: `minibig_<family>` 65개 + Chakra `c30/c20` 거리. **세로 간격 18 px**: dist 행 −4 px·next 행 +8 px. 아틀라스 `sprites 348→413`, `styles 8→9(kr20)` |
+| 회전교차로 24방향 | 유지 (v1.0.18) | 1~12시 × 시계/반시계 = 24 clock family, 총 **65 families / 413 sprites**. 출구 서수(`exitno`)와 각도(`angle`) 분리, 검증된 30° 배수만 각도로 사용 |
+| `hud_mode_auto.py` | **v4.9.2** | 레이어별 변경 판정 전송(`changed_top`/`changed_main`), `0xC05` ack True일 때만 `last_*_payload` 갱신·실패/무응답 시 해당 레이어만 재시도, `ACK_TIMEOUT_SECONDS=1.0 s`(0xC04 크기 질의 2.0 s 유지), `DRIVE_RPM_DEADBAND=10 rpm`, `DRIVE_MIN_SEND_MS=1500`, 0↔양수 RPM 경계 즉시 전송, **`--test-overwrite`** |
+| `f10_hud_navi_udp_daemon.py` (`navi_live`) | **v1.3.6** | `DEMO_STALE 5.0→10.0 s`, `normalize_render()` 가 `remain_min`(0..1440, 없으면 None) 보존 → 실제 R0/UDP 경로에서도 `0x18` kr20 시간 표시 가능. `--self-test` 167 PASS |
+| `f10_f303_watchdog.sh` | **v1.2.1** | QNX 경로 수정: `dirname`/`basename` 호출 제거(`${0%/*}`·`${0##*/}`), `CDPATH= cd -- … && pwd`, `KIT` 하드 폴백 (`…/afternoon_kit_v4_7`). 호스트 시험 26→36 PASS |
+| `0x23` 하단 진행 바 | 유지 (v1.0.16~) | 8 px BMW 오렌지 단독 바(흰색 없음, 양끝·25/50/75% 눈금), `aux_gauge_21d.py` 벡터 게이지(`0xC05` 아님) |
+| 설치기 · 문서 | 1.0.19 통일 | `INSTALL_VERSION='1.0.19'`, install/uninstall `.sh/.bat`, `remote_install.sh`, `remote_uninstall.sh`, README 4종. finalize 메시지 끝에 **재기동 안내**(설치만으로는 구버전 프로세스가 메모리에 남음 → 차량 NBT 재부팅 또는 1줄 재기동) |
+| 부팅 훅 | 유지 | `slot-a/boot.sh` 훅 10/12/15 시차·QNX 6.5 호환 변경 없음 (`sh -n` PASS) |
+
+### 3.2 앱 — NaviHUD v2.1.3 (versionCode 34)
+
+- APK 3,810,274 B · `versionCode 34` · `versionName "2.1.3"` · `minSdk 26 / targetSdk 34 / compileSdk 34` · Gradle 8.7 **오프라인 클린 빌드**(새 외부 의존성 0). debug 키 서명은 v2.1.2와 동일(덮어 설치 가능).
+- 호스트 JVM 검증: **35 suites · 4,076 PASS / 0 FAIL** (127 s). v2.1.2(31 suites · 3,951 PASS) 대비 +27(회전교차로 단언) +98(신규 4스위트).
+- 소스 변경: 앱 소스 16파일(신규 `PipWindowPolicy.kt` 포함, README 포함·테스트 제외) **+410 / −44**. 소스 61파일 중 45파일 바이트 동일.
+
+| 항목 | 상태 |
+|---|---|
+| `next_type=7 · next_dist=69 m` | 보조 카드 `↰ 28m` → 다음 턴 승격 정상. `sub_badge_type=tunnel` 오분류 해소 (`subBadge=false·sub_badge_type=""`, 상호 배타) |
+| `progress_pct` | 세션 기준(안내 중 앱 시작 시 신뢰 가능한 남은 시간 1..1440분으로 기준 초기화) · 0도 `0.00` 전송 · 재탐색 시 0 리셋 · 불확실하면 null(생략) |
+| 회전교차로 | `roundaboutExitFromText`(출구 서수만 1..19, 충돌 시 null) · `roundaboutClockFromText`(1..12) · `roundaboutBearingFromText`((h%12)×30°, 11시=330°) 분리. `next_angle` 미전송 |
+| 미지원 maneuver | `isSupportedManeuver`(1..11·13..36·39..46) 외에는 `CLEAR_PAYLOAD` / `mode=off` — 직진(36) 추측 금지 |
+| 네이버지도 위치 가변 PIP 창 | 최소 호환: `PipWindowPolicy`(패키지 `com.nhn.android.nmap` + 창 타입 + 살아있는 창 조건), `analyzeNaverPip`(창 상대 앵커, clamp), `TYPE_WINDOWS_CHANGED`+`WINDOWS_CHANGE_BOUNDS` → `onWindowGeometryChanged()` generation 가드, `typeWindowsChanged` 이벤트 추가 |
+| 연결·업로드 | `KT LTE + BMW Wi-Fi` 동시 연결 정상, 60분 자동 업로드(`INTERVAL_MS = 3_600_000L`) 유지, `WifiNetworkBinder`·`HudUdpSender`·`Prefs`·`AndroidManifest` 등 보존 |
+| 상태 표시 | 상단 `NaviHUD v2.1.3` · `60분 자동 전송` |
+
+> 상세는 `01_ALLINONE_v1.0.19_SUMMARY.md`, `02_NAVIHUD_v2.1.3_SUMMARY.md` 참조.
+
+---
+
+## 4. 실차 확인 완료 사항
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| R0 직송 HUD 0오류 | 확인 | 실차에서 `0x17`·`0x1F`·`0x1A~0x1C`·기어 코드·`nbt_knob --send ≤199 B` 확인 |
+| `next_type=7 · next_dist=69 m` | **확인 (2026-12-31 저녁)** | NaviHUD v2.1.3 + AllInOne v1.0.18 연동, 차량 데모 파일에서 확인. 기존 `sub_badge_type=tunnel` 오분류 완전 해소 |
+| 하단 `0x23` 8 px BMW 오렌지 진행 바 | **확인** | v2.1.3 설치 즉시 실차 정상 출력(양끝·25/50/75% 눈금 선명) |
+| `mode=off` 전환 | 확인 | 안내 종료 시 차량 데모 파일에 `mode=off` 정상 기록(구버전 데몬 메모리가 남던 건 재기동으로 해결) |
+| `KT LTE + BMW Wi-Fi` 동시 연결 | 확인 | 실차 정상 |
+| PIP 하단 신호 단속 구간 표시 | **버그 아님 (정정)** | PIP 모드에서 신호 단속 구간 진입 시 네이버지도 원본 화면 자체가 상단=다음 경로 / 하단=신호 단속을 표시. `NaviHUD`는 이를 `next_arrow`로 오분류하지 않고 `cam` 정보로 유지하면 정상 |
+
+---
+
+## 5. 남은 확인 (실차 필요 · 미검증)
+
+1. **v1.0.19 실차 설치·재기동 후 체감 확인**: `0x18` `3시간 19분 · 264km` / `199분 · 264km`, `0x2C` next 2×, 18 px 간격, `0x18`/`0x2C` 1~2초 개별 깜빡임 개선.
+2. **`0xC05` overwrite 1회 테스트** (`--test-overwrite`): `0x220` 생략 덮어쓰기 가능 여부 판정. 기본 경로는 기존(`0x220` 포함) 유지이며, 결과에 따라 기본 경로 승격 여부를 결정.
+3. **완전 슬립 재부팅 후 자동 기동**: `slot-a/boot.sh` 훅(10/12/15 시차)으로 재부팅 시 키트가 자동 기동되는지.
+4. **NaviHUD 인식 미검증**: 실제 네이버지도 PIP 창의 노드 앵커 노출 여부와 화살표 판독(합성 3×3 이동 9/9만 검증), `next_dist=28 m` 실차 전체 해상도 숫자 판독(재구성 프레임은 해상도 한계로 −1), `progress_pct` 세션 기준의 실차 값.
+5. **HUD 렌더 미검증**: `next_dist`·`progress_pct=0.00`·`angle=330`이 차량 `0x23`/`0xC05`/6WB에 어떻게 표시되는지.
+6. **0xC05 ack 1.0 s 타임아웃·실패 재시도 거동**: 실차에서 HUD가 ack을 놓칠 때 트래픽만 반복되지 않는지 실차 로그 확인.
+7. **QNX 6.5 실기 동작**: 호스트에서는 Python 2.7 문법(lib2to3) + Py2Str 인덱싱 에뮬레이션 + py3-only AST 0으로 대체 검증. 실차 `python2.7.2 -S` 실행은 미확인.
+
+---
+
+## 6. 문서 안내 (`review/`)
+
+| 파일 | 내용 |
+|---|---|
+| `00_PROJECT_STATUS.md` (이 문서) | 프로젝트 개요 · 3자 역할 · 최신 버전 상태 · 실차 확인/남은 확인 |
+| `01_ALLINONE_v1.0.19_SUMMARY.md` | v1.0.19 변경 파일·수치·테스트 스위트 전수 표(6,290 PASS) · `0x18`/`0x2C` 1~2초 깜빡임 3대 원인과 해결책(v4.9.2) · `0xC05` overwrite 검증 판정 기준 |
+| `02_NAVIHUD_v2.1.3_SUMMARY.md` | NaviHUD v2.1.3 정제 시험 보고서 — 변경 범위 · 4단계 결과표(verified/unknown) · 35 suites 4,076 PASS |
+| `03_GEMINI_REVIEW_GUIDE.md` | 제미나이 엔터프라이즈용 교차 검증 체크리스트 · QNX 6.5/Python 2.7 주의사항 · 답변 형식 · 최소 diff 요청 규칙 |
+
+---
+
+## 7. 공개 정제 원칙
+
+- **제외한 것**: 모든 API 키/토큰과 키·서명 해시, 개인 식별 정보(실명·연락처·이메일·소속·주소·차량 식별 정보), 내부 IP·포트·SSH 계정/비밀번호, 로컬 워크스페이스 절대경로, 실차 원본 사진·진단 ZIP/PNG, 앱 패키지 ID의 개인 식별 문자열.
+- 차량 접속용 1줄 테스트 명령은 **키트 상대 경로만** 남기고 접속 호스트·계정 정보는 뺐습니다.
+- 무결성 앵커는 "v1.0.18과 바이트 동일" 같은 서술로 대체했고, 해시·서명 값은 싣지 않았습니다.
+- 링크: 저장소 <https://github.com/greatgaga-creator/f10-hud-studio> · 스튜디오 페이지 <https://greatgaga-creator.github.io/f10-hud-studio/>
+#################### END FILE: review/00_PROJECT_STATUS.md ####################
+
+
+#################### BEGIN FILE: review/03_GEMINI_REVIEW_GUIDE.md ####################
+# 제미나이 엔터프라이즈 — 교차 검증 · HUD 디자인 리뷰 가이드
+
+> 이 문서는 **제3자 검증 파트너(제미나이 엔터프라이즈)** 가 바로 검토에 착수하도록 만든 안내서입니다.
+> 공개 저장소용이므로 비밀값·개인정보·접속 정보는 없습니다.
+
+---
+
+## 0. 확정 3자 역할 분담 (2026-12-31)
+
+| 담당 | 역할 | 담당 범위 |
+|---|---|---|
+| **피클** | 빌드·검증·배포 | 빌드, 전수 테스트, 아틀라스 베이크, ZIP/APK 패키징, 허브/GitHub 동기화, 실차 스크립트, 5분 무토큰 감시 |
+| **ChatGPT** | 인식·진단 | 비공개 진단 데이터 분석 + `NaviHUD` 화면 인식 개선 |
+| **제미나이 엔터프라이즈 (너)** | **HUD 디자인 전담 (+ 교차 검증)** | `0x18`(286×42) · `0x2C`(286×115) · `0x23`(208×32) **레이아웃/배치, 화살표 모양, 크기, 여백, 폰트, 색상, `render_packet_3zone.py` 디자인 설계 전담**. 함께 변경 코드·diff·설계의 치명/높음/중간/낮음 결함, QNX 6.5 / Python 2.7 호환성, 데이터 손실·롤백 누락·엣지 케이스 교차 검증 |
+
+---
+
+## 1. 현재 기준선 (2026-12-31)
+
+| 축 | 버전 | 검증 |
+|---|---|---|
+| 차량 — AllInOne Installer | **v1.0.19** | `6,290 PASS / 0 FAIL` · `navi_live v1.3.6` · `hud_mode_auto v4.9.2` · `f10_f303_watchdog.sh v1.2.1` |
+| 앱 — NaviHUD | **v2.1.3** (versionCode 34) | `35 suites · 4,076 PASS / 0 FAIL` · schemaRev 8 |
+
+- 차량 키트: `render_packet_3zone.py`(3존 렌더러), `f10_hud_navi_udp_daemon.py`(navi_live), `hud_mode_auto.py`(전송 데몬), `aux_gauge_21d.py`, `atlas/*.bin`, `f10_f303_watchdog.sh`, 설치기.
+- 앱: 접근성 서비스 기반 네이버지도 판독 → `HudDisplayPacket`(R0 JSON, ≤590 B/변형) → UDP 47800 + 온디바이스 데모 파일.
+- 상세 배경은 `00_PROJECT_STATUS.md`, `01_ALLINONE_v1.0.19_SUMMARY.md`, `02_NAVIHUD_v2.1.3_SUMMARY.md` 참조.
+
+---
+
+## 2. HUD 3영역 정확한 규격 (디자인 기준선)
+
+| 영역 | 캔버스 | 내용 | 기준 좌표 / 규격 | 바이트 예산 |
+|---|---|---|---|---|
+| **`0x18`** 상단 바 | **286×42** | 핀 + 목적지/남은 시간·거리 + (선택) 안전 배지 | **`kr20`** (Pretendard-Bold 20 px, 100자) · 예: `3시간 19분 · 264km` 잉크 170×18 bbox **[65,12,235,30]** · 배지 동시 표시 시 `199분 · 264km` 자동 압축 | **≤ 6,144 B** (최악 4,248 B) |
+| **`0x2C`** 메인 3존 | **286×115** | 주 화살표 + 주 거리 + 회전 배지 + 다음 턴(화살표+거리) + 속도 링 + 단속/카메라 배지 + 차선 행 | 주 화살표 **x 5–85** · **dist [112,14,199,40]** · **next arrow [110,58,138,81]** + **next dist [144,60,199,81]** (세로 간격 **18 px**) · **속도 링 216–260** · 차선 행 잉크 ~94+ | **≤ 10,240 B** (최악 10,240 B, 자동 간소화) |
+| **`0x23`** 하단 보조 게이지 | **208×32** | **8 px BMW 오렌지 바** (색 코드 **`0x02`**) — 진행률, 흰색 없음, 양끝·25/50/75% 눈금 | `aux_gauge_21d.py` 벡터 게이지 (`0xC05` 아님) | **≤ 1,008 B** |
+| 겹침 | — | 모든 존·모든 테스트 패킷 | **OVERLAPS 0** | — |
+
+### 0x2C 세로 예산 (v1.0.19 간격 보정)
+
+- dist 행: 최대 **−4 px** 상승 (`NEXT_RAISE_PX=4`), 잉크 상단 **≥ 14** (`NEXT_TOP_MIN=14`)
+- next 행: 최대 **+8 px** 하강 (`NEXT_DROP_PX=8`), 잉크 하단 **≤ 92** (`NEXT_BOTTOM_MAX=92`)
+- 차선 행: 잉크 ~94+ 보존 (불변)
+- 기준 패킷 실측(225 m 우회전 · ↰ 69 m · 제한 30 · 진행률 35% · remain 199분/264 km):
+  `dist [112,14,199,40]` · `next arrow [110,58,138,81]` · `next dist [144,60,199,81]` → **간격 18 px**
+  (v1.0.18 8 px → 1차 6 px → 최종 18 px)
+- next 행 기하: `minibig_<family>` 65개 (28×23 ~ 21×32) + 거리 Chakra `c30/c20` (`69m` 잉크 55×21), 좁으면 `c30→c24→c17→n13`, 예산 초과 시 같은 simplify level에서 소형 `next` 행 폴백.
+- simplify-level histogram(불변 목표): `{0:155, 1:4, 2:38, 3:3, 4:8, 5:3}`
+
+### 아틀라스
+
+- 65 families(기본 41 + 회전교차로 24방향), **413 sprites**, **9 glyph styles** (`kr14`, `kr20`, Chakra `c30/c24/c20/c17`, `n13` 등).
+- 기존 348 스프라이트·8 스타일·65 패밀리 목록은 **바이트 동일** 보존.
+- 레거시 `200×32` 2색(`#FFFFFF` + `#FF8A00` 전용) `0xC05` 보조 비트맵은 `--aux-id 0xC05` 시험 경로에만 남음(운영은 `0x23` 벡터).
+
+---
+
+## 3. 검토 우선순위 (지금 봐야 할 것)
+
+1. **`render_packet_3zone.py` v1.0.19 (디자인 전담 범위)**
+   - `0x18` kr20 문구 포맷(`split_street_text` / `fmt_remain_min`)과 안전 배지 동시 표시 압축(`199분 · 264km`)의 폭·잘림·오버플로 경계.
+   - `0x2C` 다음 턴 2× 행의 폴백 사다리(`c30→c24→c17→n13`, `next_big=False` 폴백)과 간격 상·하한(14 / 92)이 차선 행과 충돌하지 않는지.
+   - 65-family 전수에서 최악 예산(0x18 6,144 B / 0x2C 10,240 B)과 `OVERLAPS 0`이 깨지지 않는지.
+   - 긴 목적지·긴 배지 문구·좁은 거리(`9m`/`999m`)·속도 링 겹침 같은 엣지 케이스.
+2. **`hud_mode_auto.py` v4.9.2**
+   - `changed_top`/`changed_main` 분리와 `send_layers()` — 레이어 독립성, 같은 프레임 내 두 레이어 모두 변경 시 순서.
+   - `send_bitmap` 반환 `True/False/None` — ack일 때만 `last_*_payload` 갱신, 실패/무응답 재시도가 **다음 eligible 루프**에서 해당 레이어만 도는지(재시도 폭주·starvation 없음).
+   - `ACK_TIMEOUT_SECONDS=1.0 s` (0xC04 질의 2.0 s 유지), `_wait_ack` 누수/중단 처리.
+   - `DRIVE_RPM_DEADBAND=10 rpm` · `DRIVE_MIN_SEND_MS=1500 ms` · **0↔양수 RPM 경계 즉시 전송** · PARKED 게이트(3.0 s · ±2 ℃) 불변.
+   - `--test-overwrite` 10초 시퀀스: ①→②→③→④ 원복이 **중간 실패·인터럽트에도** 순정 상태로 돌아오는지, `--keep` 동작, 기본 경로(`0x220` 포함) 불변.
+3. **`f10_hud_navi_udp_daemon.py` v1.3.6**
+   - `normalize_render()` `remain_min` 보존(0..1440, 없으면 None) — 실제 R0/UDP 경로에서 `0x18` kr20 표시로 이어지는지, 이상값 방어.
+   - `DEMO_STALE 10.0` 상향이 늦은 프레임 표시(stale 정지 후 잔상)를 만들지 않는지.
+4. **`f10_f303_watchdog.sh` v1.2.1**
+   - `${0%/*}` · `${0##*/}` · `CDPATH= cd -- … && pwd` 가 `$0`에 슬래시가 없거나 상대 경로일 때 안전한지.
+   - `KIT` 하드 폴백 경로, `dirname`/`basename` 미존재 PROSIX sh 모사 시험의 충분성.
+5. **NaviHUD v2.1.3 diff (교차 검증 범위)**
+   - `PipWindowPolicy` 조건(패키지 `com.nhn.android.nmap`, SYSTEM/APPLICATION, 화면 안·한 변 ≥64 px·면적 ≤35%·종횡비 0.5~4.0)의 오탐/누락.
+   - `analyzeNaverPip` clamp, `onWindowGeometryChanged` generation 가드(stale 콜백 폐기), 전체 화면 100점 우선 유지.
+   - `subBadgeGlyphFocus`(≥3%, 터널 아이콘 2.9% 기각) 임계값, `subBadge` ↔ `next_*` 상호 배타.
+   - `RouteTimeProgress` 세션 기준 초기화·재탐색 0 리셋·null 생략·`0.00` 전송.
+   - `isSupportedManeuver`(1..11·13..36·39..46), 미지원 → `CLEAR_PAYLOAD`/`mode=off`(직진 36 추측 금지), `next_angle` 미전송.
+
+---
+
+## 4. 체크리스트 (분류: 치명 / 높음 / 중간 / 낮음)
+
+### 4.1 치명으로 봐야 할 것 (안전·데이터)
+- [ ] **잘못된 화살표**: 미지원/충돌 maneuver에서 `straight(36)` 등 추측 표시가 생기는 경로가 없는가.
+- [ ] **회전교차로 혼동**: `exitno`(출구 서수)와 `angle`(시계 각도)이 서로 대체·혼용되지 않는가. `회전교차로에서 N시`가 출구로, `N번째 출구`가 각도로 쓰이지 않는가. 30° 배수 외 각도 거부.
+- [ ] **데이터 손실·상태 꼬임**: `last_*_payload`가 ack 없이 갱신되어 화면과 상태가 어긋나는가. 재시도가 무한 루프·트래픽 폭주를 만드는가.
+- [ ] **원복 실패**: `--test-overwrite`·`--keep`·중단 시 `0x220`/`0x204`가 순정 상태로 돌아오지 않는가.
+- [ ] **예산 초과·잘림**: `0x18` > 6,144 B, `0x2C` > 10,240 B, `0x23` > 1,008 B, 겹침 > 0, UTF-8 깨진 줄, 590 B 초과 변형.
+- [ ] **호환 파손**: Python 2.7 `-S`에서 문법·임포트 실패, QNX sh에서 `dirname`/`basename`/`printf` 의존 재발.
+- [ ] **보존 위반**: `0x23` 오렌지 바, `0x17`/`0x26` 공유 부모, `WifiNetworkBinder`/`HudUdpSender`/`Prefs`/`AndroidManifest`/`QuickAutoUploader`(60분), 회전교차로 24방향·348 스프라이트 앵커.
+
+### 4.2 높음
+- [ ] ack 타임아웃 1.0 s가 정상 느린 전송(0x2C 대형 프레임)을 실패로 오판해 불필요한 재전송을 유발하는가.
+- [ ] 레이어 독립성 깨짐(같은 루프에서 두 레이어 동시 변경 시 한쪽 누락).
+- [ ] DRIVE 경계(0↔양수 RPM) 즉시 전송이 데드밴드/최소간격 로직과 충돌해 연속 전송을 만드는가.
+- [ ] PIP 창 이동 중 staleness(이전 창 앵커로 잘못 판독), `supportsVisual` 분기 누락.
+- [ ] `progress_pct` 재탐색·앱 변경·15초 초과 공백·유휴 3초 경계에서 세션 기준이 틀어지는가.
+- [ ] `0x18` 배지 동시 표시 자동 압축이 잘못된 문자열을 만들거나 폭을 넘는가.
+
+### 4.3 중간
+- [ ] 폴백 사다리(`c30→c24→c17→n13`, `next_big=False`)가 특정 family·거리에서 다른 행과 겹치는가.
+- [ ] `remain_min` 이상값(음수·>1440·문자열) 방어.
+- [ ] 로그·예외 처리 누락(조용한 실패), 데몬 재시작 시 이전 상태 잔존.
+- [ ] `subBadgeGlyphFocus` 면적 임계값(3%)이 실제 아이콘 변형에서 오탐/미탐을 만드는가.
+
+### 4.4 낮음
+- [ ] 명명·주석·문서 불일치, 테스트 기대값 갱신의 정당성(단언 약화 아님).
+- [ ] 불필요한 연산·할당(성능).
+
+### 4.5 QNX 6.5 / Python 2.7 주의사항 (검토 시 반드시 확인)
+- [ ] **실행 환경**: 차량에서 `python -S` (site-packages 없음) — **표준 라이브러리만** 사용, 외부 패키지(Pillow/numpy/FreeType 등) 금지.
+- [ ] **문법**: f-string, `pathlib`, 타입 힌트, `dataclasses`, `enum`, `nonlocal`, `yield from`, `async/await`, `raise … from`, keyword-only 인자, dict 순서 보장 가정 금지.
+- [ ] **문자열/바이트**: Py2 `str`(바이트) ↔ `unicode` 혼용. `# -*- coding: utf-8 -*-` 유지. UTF-8 리터럴에 `u""`. 호스트 시험의 Py2Str 인덱싱 에뮬레이션을 통과하는지.
+- [ ] **나눗셈·정수**: `/`가 정수 나눗셈(Py2). `//` 명시 여부, `long` 오버플로 없음.
+- [ ] **셸(POSIX sh, QNX 6.5)**: bashism 금지(`[[ ]]`, 배열, `function`), `printf` 의존 금지(자체 `p_ln`/`p_raw`), `dirname`/`basename` 금지(`${0%/*}`·`${0##*/}`), `cksum` 7필드 파싱, `IFS='|'` 매니페스트, `sh -n` 통과.
+- [ ] **프로세스**: 정지는 `slay`, 백그라운드 `&`, 로그는 `/fs/ram3/*.log`. 재기동 안내가 설치기 finalize 메시지에 포함되는지.
+- [ ] **boot.sh 훅**: 10/12/15 시차 로직 불변, QNX 6.5 호환(`cksum`/무`printf`/`IFS='|'`).
+- [ ] **파일 경로**: ASCII 경로, `os.path` 사용, 로컬 PC 절대경로 하드코딩 금지.
+
+---
+
+## 5. 답변 형식 (반드시 준수)
+
+1. **분류**: `치명 / 높음 / 중간 / 낮음` — 각 항목에 **`파일명:줄번호`** 포함.
+2. **실제 발생 가능한 문제**와 **이론적 엣지 케이스**를 구분.
+3. 수정이 필요하면 **최소 diff만** 제시 (**전체 파일 재작성 금지**).
+4. **결론 한 줄**: `[통과 / 조건부 통과 / 보류]`
+5. 디자인 의견(제미나이 전담 범위)은 별도 절 `## 디자인 제안`으로 분리하고, 바꿀 좌표·크기·폰트·색과 **그 이유(가독성/간격/겹침)** 를 수치로 명시.
+
+### 출력 템플릿
+
+```markdown
+## 검토 대상
+<버전 / 파일 / 변경 요약 한 줄>
+
+## 발견 사항
+### [치명] <제목> — `파일:줄`
+- 문제:
+- 재현 조건:
+- 최소 diff:
+### [높음] …
+### [중간] …
+### [낮음] …
+
+## 디자인 제안 (해당 시)
+- `0x18` / `0x2C` / `0x23` 좌표·크기·폰트·색 변경안과 수치 근거
+
+## 결론
+[통과 / 조건부 통과 / 보류] — 한 줄 사유
+```
+
+---
+
+## 6. 요청 규칙 (토큰·보안)
+
+- **텍스트/단일 파일 단위**로만 받습니다. 대용량 ZIP·APK·이미지·원본 진단 데이터는 요청하지도, 기대하지도 않습니다.
+- 한 번에 **파일 1개(또는 그 파일의 diff) + 확인 포인트 3~5개**를 요청하는 것이 가장 정확합니다.
+- 요청 시 **버전·파일명·기준 문서(`review/01` 또는 `review/02`)** 를 함께 적습니다.
+- **비밀값·개인정보·접속 정보(API 키, 토큰, IP, 계정, 비밀번호, 실명, 연락처, 주소, 차량 식별번호)는 요청하거나 응답에 적지 않습니다.** 그런 값이 보이면 인용하지 말고 "민감정보 의심 — 제외 요청" 한 줄만 남깁니다.
+- 같은 질문을 반복하지 않습니다. 새 정보(실차 결과·새 diff)가 있을 때만 다시 검토를 요청합니다.
+
+### 요청 문구 템플릿 (복사해서 사용)
+
+```text
+리뷰 요청: <버전/파일명> — <변경 요약 한 줄>
+기준 문서: review/01_ALLINONE_v1.0.19_SUMMARY.md (또는 review/02_NAVIHUD_v2.1.3_SUMMARY.md)
+첨부: <텍스트 diff 또는 파일 1개>
+확인 포인트:
+1) ...
+2) ...
+3) ...
+형식: 치명/높음/중간/낮음 + 파일:줄번호, 최소 diff, 결론 한 줄([통과/조건부 통과/보류])
+```
+
+---
+
+## 7. 교차 검증에서 제외하는 것
+
+- 실차 원본 사진·진단 ZIP/PNG, 비공개 허브 노트·아티팩트, APK/설치기 ZIP 바이너리 자체.
+- 비밀값·키·접속 정보가 필요한 모든 확인(해당 없음).
+- 실차 거동 판정(예: `0x220` 생략 가능성)은 실차 시험 결과가 나온 뒤에만 다룹니다. 현재는 §3의 코드·수치 검토까지입니다.
+#################### END FILE: review/03_GEMINI_REVIEW_GUIDE.md ####################
+
+
+#################### BEGIN FILE: review/design/ALL_MODES_DESIGN_SPEC_v1019.md ####################
+# ALL_MODES_DESIGN_SPEC_v1019 — F10 HUD 4대 화면 모드 전수 규격 (NAVI · PARKED · DRIVE · 6WB)
+
+> 기준: **F10_HUD_AllInOne_Installer_v1.0.19.zip** (2026-12-31) — 차량 `navi_live v1.3.6` (3존 내비 렌더러) + `hud_mode_auto v4.9.2` (PARKED/DRIVE/6WB).
+> 동봉 코드: `render_packet_3zone.py` (NAVI 0x18/0x2C/aux), `aux_gauge_21d.py` (NAVI 0x23), `parked_drive_renderer_v492.py` (PARKED · DRIVE · 6WB 렌더링 발췌, 원본 `hud_mode_auto.py` 줄번호 병기), `atlas_manifest.json` + `ATLAS_SPEC_v1019.md` (내비 3D 아틀라스 413 스프라이트/9 스타일).
+> 모든 좌표는 **픽셀 원점 = 좌상단(0,0), x 오른쪽 / y 아래쪽**, 사각형은 명시가 없으면 `[x0, x1) × [y0, y1)` 반열림. 색은 `0xAARRGGBB`(코드) ↔ `#RRGGBB`.
+> 실차 사진·비밀값·개인정보 없음 — 전부 코드 상수와 순수 렌더 미리보기에서 추출.
+
+## 0. 한눈에 — 4모드 × 4하드웨어 표면
+
+| 모드 | 트리거 | HUD 단말 0x02 (`0x17` 컨테이너 / `0x26` 프레임) | 계기판 6WB 단말 0x00 (`0x17` 컨테이너 / `0x0101 82/00`) |
+|---|---|---|---|
+| **NAVI** 안내 중 | NaviHUD 접근성 판독 → UDP 47800 패킷 (`navihud-hud-display-v1`) | `0x18` 286×42 · `0x2C` 286×115 · `0x23` 208×32 (21D 벡터) — `navi_live`가 단독 소유, `hud_mode_auto`는 HUD 쓰기 **일시정지** | 6WB는 계속 (기어·속도) — v4.8부터 `--daemon`이 NAV 중에도 6WB 송신 |
+| **PARKED** 정차 중 | 엔진 정지/정차 (주행 RPM 0, 텔레메트리 유효) | `0x18` 286×42 (연비) · `0x2C` 286×115 (오일 게이지 + 2×2 그리드) | 동일 (기어 P + 속도 0) |
+| **DRIVE** 주행 중 (내비 비활성) | RPM > 0 & NAV 아님 | `0x18` 286×42 (B47 5단계 RPM + 기어) · `0x2C` 286×115 (대형 타코 20×300 rpm) | 동일 (기어 + 속도) |
+| **6WB** 계기판 | 위 모든 모드에서 상시 | — | `0x18/0x19` 305×44 비트맵(패널+///M+기어 태그) + `0x1F/0x20` 221×158 **21D 벡터** 대형 속도 |
+
+- HUD 3존 색 규칙: 배경 알파 0(투명), `0x18`·`0x2C`는 **NBT_RLE32 비트맵**(`0xC05`), 예산 `0x18 ≤ 6,144 B` · `0x2C ≤ 10,240 B`.
+- PARKED·DRIVE의 `0x18`/`0x2C`·6WB `0x18/0x19`는 `hud_mode_auto.py`의 자체 아틀라스(`m_hud_atlas.py`, RLE32-FLAT 선베이크 스프라이트/글리프)로 그린다. **내비 3D 아틀라스(`atlas_manifest.json`, 65 화살표 패밀리)와는 별개** — 내비 모드의 3D 화살표는 `navi_live`가 그린다.
+- 스타일 이름(`kr20`·`c38`… = 내비 아틀라스 글리프 / `kr15`·`p34`·`g28`·`d35`·`d26`… = `m_hud_atlas` 스프라이트)은 각각의 아틀라스에서 미리 구워진 비트맵이다.
+
+---
+
+## 1. NAVI — 안내 중 (3존: `0x18` / `0x2C` / `0x23`)
+
+렌더러: `render_packet_3zone.py` (`render_packet(packet)`, 단계별 자동 간소화 `max_level=5`) + `aux_gauge_21d.py` (하단 진행바).
+패킷 입력: NaviHUD `HudDisplayPacket` JSON + 호스트 키 `destination`, `route_progress_pct`.
+
+### 1.1 `0x18` 상단 바 — 286×42, 예산 ≤ 6,144 B (최악 4,248 B)
+
+| 요소 | 좌표 / 기준 | 크기·스타일 | 색 | 코드 위치 |
+|---|---|---|---|---|
+| 핀 아이콘 (`ico_pin`) | `x0`, y=13 (요약 모드) / y=10 (도로명 모드) | 10×15 마스크, 핀 폭 10·간격 5(요약) / 4(도로명) | CYAN `#22E5FF` | `build_18` L676–776 |
+| **목적지 요약 (kr20)** — v1.0.19 | 핀 + 텍스트 **그룹이 영역 가운데 정렬**, 텍스트 ink 좌상단 `(x0+15, 21)` 앵커=좌중(`lm`) | **`kr20` Pretendard-Bold 20 px**, 예 `3시간 19분 · 264km` ink 170×18 bbox [65,12,235,30] | CYAN | L709–745 |
+| 요약 문자열 규칙 | `fmt_remain_min(remain_min)` + `" · "` + `fmt_km(remain_km)` → `3시간 19분 · 264km`; `remain_min` 199 & 배지 있으면 압축형 `199분 · 264km`; `180`→`3시간`; `45`→`45분`; 둘 다 없으면 생략 | `split_street_text()`가 R0 `street`의 ETA(`00:13`)·중복 `264km` 토큰을 제거 | — | L496–538, L709–722 |
+| 도로명 폴백 행 (요약 없을 때) | 도로명 있으면 pin y=10 + 텍스트 `(x0+14, 14)` 앵커 좌상(`lt`); 도로명 없이 거리만 있으면 텍스트 `(region_right/2, 21)` 앵커 중앙(`cm`) | `kr14` 14 px, `도로명 + ` ` + km`; 넘치면 뒤를 `…`로 잘라 맞춤 | CYAN | L748–776 |
+| **안전 배지 필 (amber)** — 선택 | 우측 정렬 `x0 = 278 − w`, y=11, 높이 **20** (`pill20_*` 9-슬라이스 테두리 + `ico_warn`/`ico_bus` + 텍스트) | 텍스트 `kr14`, pad 5/5, 아이콘 간격 3; `버스…`로 시작하면 `ico_bus`, 그 외 `ico_warn` (10×8). 배지가 있으면 텍스트 영역 `region_right = x0 − 10` | AMBER `#FF8A00` | L693–707, `draw_pill` L643–674 |
+| 배지 문구 | `safety_badge_text` 우선, 없으면 `warn_label(warning_zone_type)`+`fmt_dist(warning_dist_m)` 예 `보호 225m` | 보호=어린이보호구역(`school`/`child`/`child_zone`/`school_zone`), 노인, 미끄럼 | — | `WARN_LABEL` L119 |
+
+### 1.2 `0x2C` 메인 존 — 286×115, 예산 ≤ 10,240 B (최악 10,240 B = 자동 간소화 발동)
+
+**고정 앵커(불변):** 3D 주 화살표 슬롯 x 5–85 · 가운데 텍스트 열 중심 `CX_MID = 155` (좌한 `COL_L=98`, 우한 `COL_R=212`, 가용 114 px) · 속도 링 중심 `(238, 28)` 반경 22 (46×46 셀) · 차선 행 중심선 y=101.5, 우측 정렬 끝 x=276.
+
+| 요소 | 좌표 / 기준 | 크기·스타일 | 색 | 비고 |
+|---|---|---|---|---|
+| **주 화살표** `main_<family>` | 아틀라스 기본 앵커 `(ox, oy)` — 예 `straight` ox=30, oy=13, 54×85 | 4색 팔레트 팔레트(`'1'` RIM `#B8FCFF` · `'2'` CORE `#00C4E8` · `'3'` RIB `#5CF2FF` · `'4'` DARK `#007594`) | 팔레트 | 65 패밀리 전수: `all_arrows_sheet_v1019.png`, `ATLAS_SPEC_v1019.md` §4. 간소화 단계에 따라 `main` → `__lite` → `__flat` → `__solo` (main/lite 54×85~88×92, flat 동일 bbox, solo는 `bbox_solo`) |
+| **주 거리** | 가운데 열 가운데 정렬, y는 스택 계산(아래) | 숫자 Chakra `c38` (→ 폭 넘치면 `c30`) **WHITE `#FFFFFF`**; 단위 `m`/`km` `c20` CYAN, 숫자 ink 우하단에 좌하(`lb`) 정렬 +4 px | WHITE / CYAN | 예 `225m` → dist [112,14,199,40] |
+| **비보호 배지** (선택) | 가운데 열 가운데, 높이 19 (`pill19_*`), 테두리 | `kr14`, pad `pad_turn` (7→6→5→3) | AMBER `#FF8A00` | 문구 `비보호` (`unprotected_turn`) |
+| **다음 턴 행** — v1.0.19 2× | 미니 화살표 + 간격 6(리트 4) + 거리 블록, 가운데 정렬 | `minibig_<family>` 21×32~28×23 **1비트 마스크 → CYAN**; 거리 Chakra `c30 → c24 → c17 → n13` + 단위 `c20`, CYAN | CYAN `#22E5FF` | 기준 패킷 `↰ 69m` → arrow [110,58,138,81], dist [144,60,199,81] (ink 55×21); `next_big=False`면 레거시 `mini_*`+`n13` |
+| **세로 스택** | 영역 y 4–88 안에서 수직 중앙 정렬, 행 간 `gap_v` 6(level 0)/5 | v1.0.19 간격 보정: dist·badge 행 **최대 −4 px 상승**(`NEXT_RAISE_PX`, 잉크 상단 ≥ `NEXT_TOP_MIN` 14), next 행 **최대 +8 px 하강**(`NEXT_DROP_PX`, 잉크 하단 ≤ `NEXT_BOTTOM_MAX` 92). 차선 행(잉크 ~94+) 침범 금지 | — | L971–991 |
+| **속도 제한 링** (선택) | 중심 `(238, 28)` | `speed_disc` 34×34 마스크 **WHITE** → 숫자를 **투명 펀치아웃**(`c24` 2자리 / `c17` 3자리, 앵커 중앙) → `speed_ring` 44×44 마스크 **RED** (셀 46×46, 앵커 −22,−22) | WHITE / RED `#FF2B30` | `speed_limit_kmh>0`일 때만 |
+| **카메라·단속 / 터널 배지** (선택) | 우측 정렬 `x0=278−w`, y 후보 **54 → 74** (빈 자리 탐색; 겹치면 아이콘 제거 → 거리만 → 패딩 4) | amber 필 높이 19 (`pill19_*`), `kr14` + `ico_camera` 11×9 (터널은 `ico_tunnel` 10×9) | AMBER | 문구 예 `과속 120m`·`신호`·`구간`·`이동식`·`터널 300m`; `CAM_LABEL` L121, `CAM_LABEL_FROM_TEXT` L122 |
+| **차선 행** (선택) | 우측 정렬 끝 x=276, 중심 y=101.5; 슬롯 폭 arrow 9 / box 17 / div 2 / ell 11 / hp 14; 간격 level0 gap 15·boxgap 5, 우측에 `hp` 앞 5 | `lane_arrow` 9×14 **LANE `#C9D8E8`**, `lane_box` 17×17 **CYAN `#22E5FF`**(권장 차선), `lane_div` 2×15 DIV `#7E8FA6`, `lane_ell` 11×4 LANE, `lane_hp` 14×8 LANE; 2~8차선, 권장 없으면 `lane_active_flags`, 말줄임은 중앙 근처 슬롯을 `ell`로 치환 | LANE / CYAN / DIV | L778–851 |
+| **간소화 사다리 L0→L5** | L0: main, gap 15, boxgap 5, div·ell·hp·cam_icon·pill_border, big `c38`, pad_turn 7, pad_cam 5 → L1: gap 10, div 끔 → L2: `__lite` → L3: gap 6, boxgap 2, ell 끔, cam_icon 끔 → L4: `__flat`, gap 5, pill_border 끔, big `c30` → L5: `__solo`, gap 4, hp 끔 | 예산 초과 시 한 단계씩 재렌더, next_big 폴백은 같은 단계에서 소형 next 행으로 먼저 시도 | — | `LADDER` L853–868, `render_packet` L1281–1326 |
+
+### 1.3 `0x23` 하단 보조 게이지 — 208×32, **21D 벡터** (BMW 오렌지 단색, 흰색 0%)
+
+렌더러: `aux_gauge_21d.py` v1.4 — 실차 확인(2026-12-30, IMG_1131/1132): `0x23`은 **21D 벡터만 표시**(`0xC05` 비트맵은 ACK OK지만 안 보임). 색 코드는 `21B`로 지정, `0x02` = BMW 오렌지.
+
+| 요소 | 좌표 (`x1,y1` 미포함) | 색 | 비고 |
+|---|---|---|---|
+| 시작 기준봉 | `(10, 6)–(12, 26)` 2 px 폭 | `0x02` | 항상 |
+| 도착 기준봉 | `(188, 6)–(190, 26)` 2 px 폭 | `0x02` | 항상 |
+| 25/50/75% 바닥 점 | `(55/100/145, 23)–(57/102/147, 26)` 2×3 px | `0x02` | 항상 |
+| **메인 바 (8 px)** | `(fill_x, 12)–(190, 20)` 우측 고정, 왼쪽이 오른쪽으로 줄어듦: `fill_x = clamp(10 + round(elapsed_frac × 180), 10, 190)` | `0x02` | `pct=0` 180 px 만땅(10..190) → `38%` 78..190(112 px) → `62%` 122..190(68 px) → `91%` 174..190(16 px) → **`100%`(도착) 메인 바 없음** |
+| 명령 형태 | 사각형마다 `0x21B`(inst=0x23, 색 u8) + `0x21D`(inst, item 1..N, type 3=채움, n=4, 4점 `(x0,y0)(x1,y0)(x1,y1)(x0,y1)` 빅엔디언) 쌍; 송신 전 `0x220 0x23` 클리어 → `0x204 0x23 01` 표시 | — | `pct=0..99`: 6 사각형 / 12 명령 / **150 B**; `pct=100`: 5 / 10 / **125 B** (예산 ≤ 1,008 B). `progress` 없음/비숫자/NaN이면 그리지 않고 **레이어 숨김** (`0x220` clear + `0x204 0x23 00`) |
+| 레거시 `0xC05` aux (200×32) | `render_packet_3zone.py` `build_aux` L1210–1244: `--aux-id 0xC05` 시험 경로에만 잔존 (흰 `#FFFFFF` + 오렌지 `#FF8A00` 2색, `aux_fill_l/m/r`, `aux_frame`, `aux_marker` 마스크) | 2색 | 운영 아님 |
+
+### 1.4 NAVI 화면 전체 미리보기
+
+- `v1019_final_spacing_3x.png` — 4패널: ① v1.0.18(이전) ② v1.0.19 1차 ③ 최종 간격(18 px, dist [112,14,199,40] · next arrow [110,58,138,81] · next dist [144,60,199,81]) ④ 최종+안전 배지(`199분 · 264km` 압축, 18 px 간격, RLE 6,480 B, 겹침 0). 3× 확대, 기준 패킷: 225 m 우회전 · ↰ 69 m · 제한 30 · 진행률 35% · remain 199분/264 km.
+- `v1018_roundabout_clock_12_preview.png` — 회전교차로 24방향(12시계 × cw/ccw) 실제 렌더러 + 65-family 아틀라스, 286×115.
+- `all_arrows_sheet_v1019.png` — 65 패밀리 전수(주 화살표 + minibig + mini + 코드/라벨/크기/RLE).
+- `all_ui_masks_sheet_v1019.png` — UI 마스크 23종(핀·카메라·터널·경고·버스·차선 5종·필 6종·속도 디스크/링·aux 5종).
+
+---
+
+## 2. PARKED — 정차 중 (`0x18` 연비 스트립 + `0x2C` 오일 게이지 + 2×2 그리드)
+
+렌더러: `parked_drive_renderer_v492.py` → `render_parked_18` (원본 `hud_mode_auto.py` L1938) + `render_parked_2c` (L2132). 미리보기: `v4_9_final_parked_dpf_red_3x.png`(v1.0.19 최종), `v1013_parked_overlap_compare_3x.png`(실차 상단 겹침 BEFORE/AFTER).
+
+> **실차 제약(v4.9)**: 실차에서 `0x2C` 레이어는 `0x18` 스트립의 약 30행에서 시작한다(`0x2C` 행 0 = `0x18` 행 30) → `0x2C` 행 0..11은 `0x18` 뒤에 가려진다. 그래서 PARKED `0x2C`의 **모든 픽셀은 `PARKED_SAFE_TOP = 12` .. 114** 안에만 둔다(상단 여백 12행 비움).
+
+### 2.1 `0x18` 연비 스트립 — 286×42 (PARKED)
+
+| 요소 | 좌표 (ink 기준) | 스타일·크기 | 색 |
+|---|---|---|---|
+| `ico_avg` 아이콘 | (4, 7), tight 13×13 | `m_hud_atlas` `ico_avg` | `PK_C_AVG` **#22E568** (에메랄드) |
+| 라벨 `연비` | (20, 7) | `kr15` (Pretendard Black 톤 한글) | #22E568 |
+| 큰 숫자 `16.0` | (93, 1) ink 좌상단 | `p34` 34 px, **흰 코어 `PK_NUM_CORE` #F7FBFF** + 1단계 에메랄드 헤일로(`glow=#22E568`, alpha 255). 값 없으면 `--` + MUTED #8A93A6 | 코어 #F7FBFF / 헤일로 #22E568 |
+| 단위 `km/L` | (159, 14) | `p15` | #22E568 |
+| `///M` 로고 | (242, 5), tight 40×15 | `m_logo_t` (v4.5.1 공식 비례: `#0099E5` / `#1D3F9E` / `#E22718` 사선 3줄 + 흰 M) | 트라이컬러 + WHITE |
+| 16칸 사선 바 | `p18_c0..p18_c15` 스프라이트 기본 위치(홈), 0..25 km/L 전 스케일 | `lit = round(gauge_fraction("avg", avg) × 16)`; 예 16.0 km/L → 10칸 점등 | 점등 #22E568 / 미점등 `PK_DIM_CELL` **#4B5464** |
+| `STALE` 표시 | (236, 2) 우측 정렬 ink | `xs` 스타일, 텔레메트리 오래됨일 때만 | ORANGE **#FF6B1A** |
+
+### 2.2 `0x2C` 왼쪽 원형 오일 게이지 (중심 59, 62)
+
+| 요소 | 좌표 / 규격 | 색 | 비고 |
+|---|---|---|---|
+| 아크 밴드 | 중심 (59, 62), **r 41.5..50** (v4.9: r_out 54→50, r_in 45→41.5), **300° 스윕**, 시작 120°, 40..140 °C; 12개 평면 열 파셋 (`ARC_NDIR=12`) | **점등 파셋** = 진행률까지만 `ARC_STOPS` 보간 12색: 0.00 `#22D3EE` → 0.18 `#38BDF8` → 0.42 `#22E568` → 0.68 `#FFD426` → 0.86 `#FF8A1E` → 1.00 `#FF3B30`; **빈 트랙** `PK_TRACK` **#2C3440** | `GAUGE.arc_pixels()` 2,066 px 픽셀 테이블; `fill_q = frac × 300 × 100` |
+| 눈금 10 °C × 11개 (40..140) | `g_tick_<t>` 스프라이트 홈 위치 | 90 °C 정상 = **#22E568**; 짝수 k(40,60,…) = `PK_ICE` **#E8F2FF**; 홀수 k = `PK_TICK_MINOR` **#8A94A6** | |
+| 바늘 | `g_needle_<int(temp)>` 홈 위치 (40..140 클램프) | **흰색 #FFFFFF** (외곽 아크 밴드 위) | |
+| 스케일 끝 라벨 `40` / `140` | (29, 108) / (78, 108) | `gs_40`·`gs_140` 또는 `g9`; `PK_SCALE_LABEL` **#9AA6B8** | |
+| 중앙: `ico_oil` | (36, 36) tight | **아크 팁 파셋 색**(`oil_tip_color(temp)`) | v4.9 +3행 |
+| `오일` 라벨 | (57, 34) `gs_oil` 또는 `kr15` | 팁 색 | |
+| 큰 숫자 | `gn<N>` + 헤일로 `gn<N>h` (없으면 `g36` 폴백), ink top y=51, **중심 x = 59** (반올림 half-up), 19행 `PK_NUM_ROWS`; 값 없으면 `--` | 코어 `PK_NUM_CORE` **#F7FBFF**, 헤일로 = 아크 팁 색 | 예 `92` |
+| `°C` | (53, 80) `gs_degc13` 또는 `g13` | 팁 색 | |
+
+### 2.3 `0x2C` 오른쪽 2×2 크로스헤어 그리드
+
+- 열 x 시작 **`PK2_GRID_COL_X = (125, 208)`**, 행 y 시작 **`PK2_GRID_ROW_Y = (12, 64)`** (v4.9: 2/61 → 12/64, 피치 61→52), 셀 폭 74 (`PK2_CELL_W`), 바 폭 72·기울기 3·8행·6칸.
+- 구분선 `PK_DIVIDER` **#5F6979**: 세로 `x 202..203, y 12..113` / 가로 `y 61..62, x 122..284`.
+
+| 셀 (열,행) | 라벨·아이콘 | 색 (라벨·숫자·단위·점등 칸) | 스케일 / 존 컬러 | 눈금 ▼ (흰색, y0+35..38) |
+|---|---|---|---|---|
+| **연료** fuel (0,0) | `ico_fuel` + `연료`(`gl_fuel`) | `PK_C_FUEL` **#00CFFF** (시안) | 0..70 L, `0..10` RED / `10..20` AMBER / `>20` GREEN(존컬러) — 셀 자체 색은 #00CFFF 고정 | 없음 |
+| **수온** cool (1,0) | `ico_cool` + `수온`(`gl_cool`) | `PK_C_COOL` **#2B8CFF** (블루) | 0..120 °C, `<88` CYAN #22D3EE / `88..104` GREEN #2CEB68 / `105..109` AMBER #FFB020 / `≥110` RED #FF2438 | **90 °C** (`PK18_WHITE` #FFFFFF) |
+| **배터리** battery (0,1) | `ico_bat` + `배터리`(`gl_battery`) | `PK_C_BAT` **#FFD426** (옐로) | 0..100 %, `<30` RED / `30..59` AMBER / `≥60` GREEN | **80 %** (흰색) |
+| **DPF** soot (1,1) | `ico_dpf` + `DPF`(`gl_dpf`) | **`RED_DPF` #FF3B30** (v4.6 DPF 레드) | soot 0..45 g, `<20` GREEN / `20..38` AMBER / `≥38` RED | **30 g** 재생 주의 (흰색) |
+
+**셀 내부 레이아웃 (y0 기준):**
+1. 라벨 행 — 아이콘 tight 상단 `y0 + round(7 − ih/2)`, 라벨 ink x = `x0 + iw + 3`, y = `y0 + 1`(+세로 중앙 보정, 12행 밴드); `kr14` 폴백. 값 없으면 MUTED.
+2. 숫자 — `g28` 28 px 사전 베이크 통짜 스프라이트 `gnf0..70`(연료) · `gnc0..120`(수온) · `gnb0..100`(배터리) · `gns0..450`(DPF ×10, `12.4g`→`gns124`), ink 좌상단 `(x0, y0+15)`, 높이 19행; 없으면 `parked_number()` → `--`. 형식: 연료 `%dL`, 수온 `%d°C`, 배터리 `%d%%`, DPF `%.1fg`(≥100이면 `%d`).
+3. 단위 — `gu_L` / `gu_degC` / `gu_pct` / `gu_g` (폴백 `g12`), **우측 정렬 우끝 = x0+74**, 하단 = 숫자 ink 하단(`y0+15+19`).
+4. 6칸 사선 바 — `g_cell` 12 px 피치, 첫 칸 `(x0, y0+39)`, 점등 = `round(frac × 6)`, 점등 셀 = 셀 색 / 미점등 = `PK_DIM_CELL` **#4B5464**.
+5. 목표 눈금 ▼ — `g_tick` 3 px 폭, x = `x0 + 3 + frac_t × (72 − 3)`, y = `y0 + 35`, 색 `PK18_WHITE` 흰색.
+
+**데이터 소스(디자인 참고):** 수온 = DDE `nbt_sport` 0x461B 우선 → CDS `engine.temperature.engine`; 오일 = 0x4517 → `engine.temperature.oil`; DPF soot = DDE 0x44BE × 0.015259 g; 연료 = `sensors.fuel.tanklevel`(70 L 탱크); 배터리 = `sensors.battery` %; 연비 = `driving.averageConsumption.averageConsumption1` (참조 마크 16.0 km/L, 최대 25).
+
+### 2.4 PARKED 상태 규칙
+
+- 단일 페이지(v4.6): 2페이지 교대 없음(`PARKED_PAGE_COUNT = 1`), 5초 스왑 폐지.
+- 재전송 게이트: `PARKED_MIN_SEND_MS = 3000 ms`, 수온·오일은 `int(round(v))` ±2 °C 히스테리시스, SOOT 0.1 g 단위 비교 → 미세 진동으로 재전송/깜빡임 없음.
+- NAV → PARKED 복귀 첫 프레임은 공유 부모 `0x204 0x17 01` + `0x204 0x26 01` 재표시(v4.9.1).
+
+---
+
+## 3. DRIVE — 주행 중 (내비 비활성)
+
+렌더러: `render_drive_18` (L2306) + `render_drive_2c` (L2351). 미리보기: `v4_6_drive_1850_green_4_blue_3x.png`, `v4_6_drive_2350_amber_P_green_3x.png`, `v4_6_drive_2800_red_R_red_3x.png`.
+
+### 3.1 `0x18` — B47 5단계 RPM 컬러 + 고정색 기어 배지 (286×42)
+
+| 요소 | 좌표 | 스타일·색 |
+|---|---|---|
+| 큰 RPM 숫자 | 중심 x=`DRV18_RPM_CX` **112**, cap-top y=`DRV18_NUM_CAP_Y` **2**, 가운데 정렬, 천 단위 콤마(`format_rpm(2350)`→`2,350`) | `d35` 35 px 이탤릭. **코어 = `_mix_white(accent, 45)`**(강조색을 흰색 쪽 45% 혼합), **헤일로 = accent** (1스텝 flat, alpha 255). 값 없으면 `--` MUTED |
+| **B47 5단계 accent** (숫자 헤일로·라벨·밑줄에만 적용) | `< 1100` `ST_IDLE` **#7DD3FC** · `1100–1599` `ST_SKY` **#38BDF8** · `1600–1999` `ST_GREEN` **#22E568** · `2000–2599` `ST_AMBER` **#FF9F1C** · `≥ 2600` `ST_RED` **#FF3B30** | `B47_RPM_STAGES` L2207–2214, `b47_rpm_stage` L2216 |
+| `RPM` 라벨 | 중심 x=112, cap-top y=`DRV18_LABEL_CAP_Y` **31** | `d10` 10 px, 색 = `_mix_white(accent, 55)` |
+| 밑줄 2획 | y **35..36** (`DRV18_UNDER_Y0=35, Y1=37`), 왼쪽 `112−58 .. 112−22`, 오른쪽 `112+22 .. 112+58` (각 36×2 px) | accent 원색 |
+| **기어 배지** | 프레임 `frame_gear` 마스크 좌상단 **(226, 5)**; 글리프 `d26` 가운데 정렬 중심 x=`258.5`, cap-top y=12 | 프레임·글리프 모두 **고정 기어색**(RPM 컬러와 무관): `P`/`N` **#22E568**, `R` **#FF3B30**, 전진 `1..8` **#2B9BFF**, 그 외 `GEAR_MUTED` **#9AA3B4**; 글리프 코어 `_gear_core`(초록→#F2FFF2, 빨강→#FFF2F0, 파랑→`_mix_white(파랑,86)`) |
+| `[ DEMO ]` 배지 (데모 값일 때만) | 프레임 `frame_demo` (8, 4); `DEMO` `xs` 가운데 x=8+21, y=4+5.5 | 프레임 `DEMO_LINE` **#FFB454**, 글자 `DEMO_CORE` **#FFD9A6** |
+| 기어 표시 규칙 | `format_gear_display`: `D4/M3/S2 → 4/3/2` (**숫자만**, 접두사 없음), `P`/`R`/`N`/`D`는 그대로, 미확인 `--` | `gear_fixed_color` L2230 |
+
+### 3.2 `0x2C` — 대형 flat_tall 타코미터 (286×115)
+
+| 요소 | 좌표 / 규격 | 색 |
+|---|---|---|
+| `///M` 로고 | `m_logo_pk` 홈 **(5, 7)** | 트라이컬러 + 흰 M |
+| 눈금 숫자 1..6 | x = `5 + round(272 × k / 6)` (= 5, 50, 96, 141, 186, 232, 277 기준; k=1..6), cap-top y=`DRV_RULER_CAP_Y` **5**, 가운데 정렬 | `d27` 27 px; `rpm ≥ k×1000`이면 `MARK_LIT` **#F4F7FF**, 아니면 `MARK_DIM` **#8D96A6** |
+| 500 rpm 틱 12개 | x = `5 + round(272 × j / 12)`; 1,000 rpm(짝수 j)은 **굵게 3 px** `(tx−1, 44)–(tx+2, 54)`, 500 rpm(홀수)은 **2 px** `(tx−1, 49)–(tx+1, 54)` | 굵은 틱 `RULER_TICK_MAJOR` **#9AA6B8** / 얇은 틱 `RULER_TICK` **#6C7788** |
+| **20 세그먼트** (각 300 rpm, 0..6,000, `RPM_MAX=6000`) | `xa = 5 + round(i × 13.6 + (13.6 − 8) × 0.5)`, 폭 8 px; 바닥 `DRV_BAR_BOT = 108`(마지막 행 107) | — |
+| 점등 세그먼트 | **y 58..107 (50 px 높이)**, 세그먼트 중심 rpm `mid=(i+0.5)×step`으로 `drive_zone_color(mid)` — IMG_1057 그라디언트(경계 하드): `0..3000` ICE #FFFFFF→SKY #38BDF8 · `3000..4000` YELLOW #FFD43B→GOLD #FFA818 · `4000..5000` GOLD→ORANGE #FF6B1A · `5000..6000` CRIMSON #FF1F3A→#FF3B55 | `drive_zone_color` L1704, `ZONE_*` L336–342 |
+| 비점등 세그먼트 | **y 100..107 (8 px)**: 첫 행(100) 1 px 테두리 + 7행 옅은 채움; 일반 `DRIVE_OFF` **#6F7787** / `#3A414D`, 적색존(`mid ≥ RPM_REDLINE 5000`) `DRIVE_OFF_RED` **#7A2B33** / `#4A2026` | |
+| 점등 상단 레일 | y **56..57** (2 px), 점등 구간 각 세그먼트 폭으로, 500 rpm 밴드 색 = `_mix_white(drive_zone_color(band), 55)` | 밝은 혼합색 |
+| 45° 하강 대각 | 경계 `edge_x = 5 + round(lit × 13.6)`에서 y 56→98까지 42행(`DRV_DIAG_DROP`), 폭 2 px, x 이동 `edge_x + t` | 끝 밴드색 `_mix_white(...,55)` |
+| 비점등 상단 레일 | y **98..99** (2 px), `edge_x..278` | `RAIL_DIM` **#7E8899** |
+| 비점등 `0x2C` 재전송 게이트 | `DRIVE_MIN_SEND_MS = 1500 ms`, RPM 데드밴드 ±10 rpm, **0↔양수 RPM 경계는 즉시 전송** | |
+
+> `0x18`의 B47 5단계(1100/1600/2000/2600)와 `0x2C` 바 그라디언트(3000/4000/5000)는 **의도적으로 다른 스케일**이다 — 상단 숫자는 일상 주행 체감용, 타코 바는 고회전 레드라인(5000+) 강조.
+
+---
+
+## 4. 6WB — 계기판 (듀얼 존: `0x18/0x19` 비트맵 + `0x1F/0x20` 21D 벡터)
+
+단말 0x00, 컨테이너 `0x17`. 미리보기: `v4_7_6wb_dual_preview_8_188_3x.png` (기어 8, 188 km/h). 렌더러: `render_cluster_18_dual_gear` (L2526) + `m_6wb_vector.build_plane` (v4.7). 레거시 v4.4 `render_cluster`(0x18/0x19에 속도 숫자까지 넣던 단일 비트맵)는 `CLUSTER_VEC_ENABLE=0`일 때만.
+
+### 4.1 `0x18 / 0x19` 상단 스트립 — 305×44, `0xC05` NBT_RLE32 (더블 버퍼)
+
+| 요소 | 좌표 / 규격 | 색 |
+|---|---|---|
+| 다크 글래스 패널 | `panel_cl` at **(2, 2)** (305×44 안, 사방 2 px 여백) | `CLUSTER_BG` **#070A10** |
+| 1 px 헤어라인 엣지 | `panel_cl_edge` at **(2, 2)** | `CLUSTER_EDGE` **#243040** |
+| `///M` 트라이컬러 로고 | `M6V.logo_art()` — 벡터 폴리곤을 픽셀로 구운 아트, **잉크 높이 22 px**(`CLUSTER_DUAL_LOGO_H`), 세로 중앙(`(44 − ink_h)/2`, half-even), 가로는 아래 그룹 중앙 정렬 | `#0099E5` / `#1D3F9E` / `#E22718` + 흰 M |
+| 기어 태그 프레임 | `frame_gear_cl` 60×36, y = **4** (`CLUSTER_DUAL_GEAR_Y`); **로고 잉크와 기어 프레임 잉크 사이 간격 26 px**(`CLUSTER_DUAL_GEAR_GAP`); 그룹 총 잉크 폭 `로고 잉크 + 26 + 프레임 잉크`를 x 중앙 정렬 | 고정 기어색 |
+| 기어 글리프 | `d26` 26 px, 중심 x = `gx + 12.5 + (60 − 12.5 − 3)/2`, cap-top `gy + (36 − cap_h)/2` | 프레임과 같은 색(코어 `_gear_core`): P/N **#22E568**, R **#FF3B30**, 1..8 **#2B9BFF** |
+| (레거시 v4.4 전용) | `m_logo_cl` (10,11), 기어 태그 (76,4), `div_slant` (146,8), `km/h` `sm` 우측정렬 x=294 y=27 `CLUSTER_KMH` #8FE3FF, 속도 숫자 `cs` 우측정렬 `CLUSTER_SPEED_CORE` #FFFFFF | — |
+
+- RLE32 크기: **P 2,784 / 4 2,792 / R 2,840 / 8 2,832 B** (≤ 5,120 B). 기어 표시가 바뀔 때만 재전송.
+
+### 4.2 `0x1F / 0x20` 벡터 속도면 — 221×158, **21D 폴리곤만** (비트맵 미표시)
+
+`m_6wb_vector.py` v4.7: Chakra Petch Bold Italic 글리프를 정수 픽셀 폴리곤으로 베이크.
+
+| 요소 | 좌표 / 규격 | 21B 색 인덱스 (팔레트 RGB는 문서용) |
+|---|---|---|
+| **대형 속도 숫자** | **124 px** (`SPEED_PX`), 잉크 가로 중심 = 평면 중심 x=110.5, 세로는 `숫자 잉크 + 10(KMH_GAP) + km/h 잉크` 블록을 평면 세로 중앙(`(158 − block_h)/2`, half-even). 카운터 구멍(0·4·6·8·9)은 별도 홀 폴리곤 | `0x04` WHITE (야간 Comfort 고정 흰색 오버라이드 `0x0B`), RGB #FFFFFF / #FBFBFB |
+| `km/h` | **38 px** (`KMH_PX`), 숫자 아래 10 px 간격, 같은 중심 | `0x05` 회색 (#B5B5B5) |
+| 좌우 빨간 강조 스트로크 | `km/h` 잉크 하단 +1 y에서 두께 3 px(`ACCENT_H`), 폭 26(`ACCENT_W`), 좌우 각각 `km/h` 잉크 가장자리에서 8 px(`ACCENT_PAD`) 바깥으로 | `0x02` 빨강 (#E12237) |
+| 카운터 구멍 | 숫자 홀 폴리곤을 마지막에 덮어 씀 | `0x0A` 검정 (#0A0A0A) |
+| 3자리 속도(≥100) | 잉크 폭이 x 2..218을 넘으면 **균일 축소**(`FIT_TARGET_W=212`, 0.985씩, 예 188은 124 px 원본 그대로) | — |
+| 좌표 가드 | 모든 정점 x 2..218, y 2..155; 폴리곤당 정점 ≤ 100 (`Stream(400)`) | — |
+| 프레임 시퀀스 | `0x220 [inactive]` clear → (그룹마다 `21B` + `21D` type 03 채움) → `0x20E [old][new]` 표시 스왑 → `0x220 [old]` clear. 선택 `0x204 0x17 01` | — |
+| 갱신 규칙 | 정수 km/h가 바뀔 때만 재도색(더블버퍼 스왑), 같은 값이면 0프레임 | 속도 0..999 (`normalize_speed`) |
+
+---
+
+## 5. 모드 전환·타이밍 (디자인에 영향 주는 경계조건)
+
+| 규칙 | 값 | 의미 |
+|---|---|---|
+| NAV_ACTIVE | NaviHUD가 0x02 HUD를 소유 | `hud_mode_auto`는 HUD(`0x18/0x2C`) 송신 정지, 6WB(0x00)는 계속 |
+| NAV → PARKED/DRIVE 복귀 | 첫 프레임 `0x204 0x17 01` + `0x204 0x26 01` 강제 재표시 | 공유 부모 숨김 방지 |
+| PARKED 재전송 | ≥ 3,000 ms, 수온·오일 ±2 °C 히스테리시스, soot 0.1 g | 깜빡임 방지 |
+| DRIVE 재전송 | ≥ 1,500 ms, RPM ±10 rpm 데드밴드, 0↔양수 경계 즉시 | 깜빡임 방지 |
+| 6WB 클러스터 | 기어 텍스트 변경 시 비트맵, 정수 속도 변경 시 벡터 스왑 | 0프레임 = 무변화 |
+| ACK 타임아웃 | 1.0 s (`ACK_TIMEOUT_SECONDS`), 실패 레이어는 다음 루프에 재시도 | |
+
+## 6. 좌표·색·폰트 빠른 참조 (요약)
+
+- **폰트 계열**: Pretendard Bold/Black 계열(한글 `kr12/kr14/kr15/kr20`, 숫자 `n13`, PARKED 숫자 `p34/p15/pn/g28/g36/gn*`) + Chakra Petch Bold Italic(거리 `c17/c20/c24/c30/c38`, 6WB 속도 124 px, RPM `d35/d27/d26/d10/cs`, km/h 38 px). 전부 **사전 베이크 1비트/4색 비트맵** — 런타임에는 폰트 파일 없음.
+- **공용 색**: CYAN `#22E5FF`(내비 주 텍스트) / AMBER `#FF8A00`(내비 배지, `0x23` 0x02) / WHITE `#FFFFFF`(내비 주 거리, 속도판 디스크) / RED `#FF2B30`(내비 속도 링) / LANE `#C9D8E8` / DIV `#7E8FA6`; PARKED·DRIVE 색표는 §2·§3, 6WB 색표는 §4.
+- **해상도**: HUD 3존은 286 px 폭(실차 HUD 윈드실드 투사), 6WB는 305×44 스트립 + 221×158 속도면. 미리보기 PNG는 3× 또는 4× 최근접 확대.
+
+---
+
+*출처: `F10_HUD_AllInOne_Installer_v1.0.19.zip` — `f10_hud_navi_live_v1_1/render_packet_3zone.py`, `aux_gauge_21d.py`, `atlas_manifest.json`; `afternoon_kit_v4_7/hud_mode_auto.py` v4.9.2, `m_6wb_vector.py`, `m_v46_gauge.py`. 비밀값·개인정보 없음.*
+#################### END FILE: review/design/ALL_MODES_DESIGN_SPEC_v1019.md ####################
+
+
+#################### BEGIN FILE: review/design/ATLAS_SPEC_v1019.md ####################
+# ATLAS_SPEC_v1019 — F10 HUD 3존 아틀라스 v1.0.19 명세 (atlas_manifest.json 요약)
+
+> 원본: `F10_HUD_AllInOne_Installer_v1.0.19.zip` → `f10_hud_navi_live_v1_1/atlas_manifest.json` (원본 그대로 `review/design/atlas_manifest.json`에 동봉).
+> 바이너리(`atlas/sprites.bin`, `atlas/glyphs.bin`)는 용량 때문에 생략 — 아래 표는 매니페스트와 실제 스프라이트에서 기계 추출한 **전수** 요약이다.
+> 시각 일람: `all_arrows_sheet_v1019.png` (65 화살표 패밀리 전수), `all_ui_masks_sheet_v1019.png` (23 UI 마스크 전수).
+
+## 1. 기본 정보
+
+| 항목 | 값 |
+|---|---|
+| schema | `f10-hud-3d-atlas-v1` |
+| version | `1.0.0` |
+| built_utc | `2026-12-30T23:25:44Z` |
+| source_style | owner-approved NaviHUD 3-zone v2 preview (2026-12-30, flat 4-colour cyan, binary alpha) |
+| zones | `0x18` 286×42 · `0x2C` 286×115 · `aux` 200×32 |
+| budgets (NBT_RLE32) | `0x18` ≤ 6,144 B · `0x2C` ≤ 10,240 B · `aux` 최대 색 2 (레거시 0xC05 비트맵만; 운영 0x23은 21D 벡터) |
+| 파일 | `atlas/sprites.bin` 78,242 B (sha256 `9564140efc8d0e39c1e9419a06f27ff418334d534d2a1e0fe3ec8359d2e542a3`) · `atlas/glyphs.bin` 108,848 B (sha256 `0d6c1dfa9a5072d1e40ad3d185ccebde0be94b6a40c3e442376686324ee74802`) — **바이너리 생략** |
+
+## 2. 스프라이트 구성 (총 413)
+
+| 종류 | 개수 | 스프라이트 이름 | 크기/형식 |
+|---|---|---|---|
+| main 화살표 (`main_<family>`) | 65 | 4색 팔레트(`p`, RIM/CORE/RIB/DARK) | 54×85 ~ 88×92 |
+| main lite (`main_<family>__lite`) | 65 | 4색 팔레트 | main과 동일 bbox |
+| main flat (`main_<family>__flat`) | 65 | 4색 팔레트 | main과 동일 bbox |
+| main solo (`main_<family>__solo`) | 65 | 4색 팔레트 | bbox_solo |
+| mini 다음 턴 레거시 (`mini_<family>`) | 65 | 1비트 마스크(`m`), 렌더 시 색 틴트 | 10×16 (패밀리별 10×16~23×18) |
+| minibig 다음 턴 v1.0.19 (`minibig_<family>`) | 65 | 1비트 마스크(`m`), CY `#22E5FF` | 21×32 ~ 28×23 (박스 28×32, threshold 105) |
+| UI 마스크 (`ui`) | 23 | 1비트 마스크(`m`) | 아래 §5 표 |
+| **합계** | **413** | 65×6 + 23 = 413 | |
+
+- v1.0.19 추가분: `minibig_*` 65개 + `kr20` 글리프 스타일 1개(`v1019_additions`).
+- 보존 검증(`v1019_additions.preserved`): 기존 348 스프라이트 sha256 `8bbc30c7d64fe11ddd6e99aea4466a506b14d506038b8135fb6d10ec3d331811`, 65 패밀리 sha256 `dc60dce3f84ab89862b42c71c60a179073ce12b203b3a9e0ff7c8783be7f145a`, 기존 8스타일 글리프 원시 접두 390,250 B **바이트 동일**.
+
+## 3. 색상 팔레트
+
+| 이름 | HEX | 용도 |
+|---|---|---|
+| RIM | `#B8FCFF` | main 화살표 외곽 림(팔레트 인덱스 1 / `'1'`) |
+| CORE | `#00C4E8` | main 화살표 몸통(인덱스 2 / `'2'`) |
+| RIB | `#5CF2FF` | main 화살표 리브 하이라이트(인덱스 3 / `'3'`) |
+| DARK | `#007594` | main 화살표 그림자(인덱스 4 / `'4'`) |
+| CY | `#22E5FF` | 주요 텍스트·거리·거리 숫자·next 화살표 |
+| WHITE | `#FFFFFF` | 보조 흰색(레거시 0xC05 aux 첫째 색, 일부 라벨) |
+| AMBER | `#FF8A00` | 안전/카메라/터널 배지, 경고 텍스트, 0x23 게이지(21B 색코드 0x02=BMW 오렌지) |
+| RED | `#FF2B30` | 제한속도 링·위험 강조 |
+| LANE | `#C9D8E8` | 차선 행(레인 화살표/박스) |
+| DIV | `#7E8FA6` | 차선 구분선 |
+
+## 4. 화살표 패밀리 65 전수 목록
+
+- 기본 41 + 회전교차로 시계각 24(`roundabout_cw_clock_01..12`, `roundabout_ccw_clock_01..12`) = 65.
+- `codes` 는 NaviHUD maneuver code → 이 패밀리 후보 매핑(`code_map`). 36/34/32/26/4/0/1/2/29/30/31 등 다중 후보 코드는 라벨로 최종 선택.
+- 회전교차로 24방향은 `angle = 30°×h`(12=0°), `roundabout_bearing_map`에서 `cw`/`ccw`를 고른다(검증된 30° 배수 각도일 때만).
+
+| # | key | 라벨 | codes | main 크기 | rle B (main/lite/flat/solo) | mini | minibig | 설명 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `straight` | 직진 | 0, 1, 2, 29, 30, 31, 36 | 54×85 | 2440/2016/1408/968 | 10×16 | 21×32 | OEM BMW 대칭 직진 (승인 Case B 고정본 그대로) |
+| 2 | `left` | 좌회전 | 7, 15 | 80×69 | 2240/1896/1368/880 | 14×12 | 28×23 | 승인 Case A 우회전 거울상 |
+| 3 | `right` | 우회전 | 8, 16 | 80×69 | 2168/1824/1328/880 | 14×12 | 28×23 | 승인 Case A 3D 우회전 그대로 |
+| 4 | `slight_left` | 완만한 좌회전 | 5, 13 | 61×79 | 2032/1664/1072/848 | 13×16 | 25×32 | 24° 기울인 직진 화살 |
+| 5 | `slight_right` | 완만한 우회전 | 6 | 61×79 | 2144/1776/1328/848 | 13×16 | 25×32 | 완만한 좌회전 거울상 |
+| 6 | `sharp_left` | 급좌회전 | 9, 17 | 76×71 | 2040/1768/1280/856 | 14×13 | 28×25 | 120° 훅 |
+| 7 | `sharp_right` | 급우회전 | 10, 18 | 76×71 | 2032/1760/1256/856 | 14×13 | 28×25 | 급좌회전 거울상 |
+| 8 | `uturn` | 유턴 | 11, 19 | 61×71 | 2928/2504/1864/1208 | 14×16 | 28×32 | 한국식 유턴 (오른쪽 다리 상행 → 위 아치 → 왼쪽 하강 화살촉, v1.3 거울상) |
+| 9 | `uturn_right` | 유턴 (우측) | 20 | 61×71 | 2944/2512/1864/1208 | 14×16 | 28×32 | 승인 Case C 유턴 그대로 (왼쪽 다리 상행) |
+| 10 | `fork_left` | 좌측 분기 | 25 | 56×70 | 2304/2040/1496/976 | 13×16 | 26×32 | 직진 + 좌측 갈래 화살촉 |
+| 11 | `fork_right` | 우측 분기 | 26, 4 | 56×70 | 2216/1960/1480/976 | 13×16 | 26×32 | 좌측 분기 거울상 |
+| 12 | `exit_left` | 좌측 출구 | 21, 23 | 60×82 | 2448/2192/1696/1032 | 12×16 | 24×32 | 본선 직행 + 좌측 램프 화살촉 |
+| 13 | `exit_right` | 우측 진출 | 22, 24 | 60×82 | 2352/2088/1576/1040 | 12×16 | 24×32 | 본선 직행 + 우측 램프 화살촉 |
+| 14 | `y_fork` | 분기 | 36 | 58×75 | 2456/2336/1752/1144 | 13×16 | 25×32 | 대칭 Y 두 갈래 화살촉 |
+| 15 | `fork_merge` | 분기 후 합류 | 36 | 50×88 | 2600/2600/1832/1232 | 9×16 | 18×32 | 다이아몬드 합류 루프 + 화살촉 |
+| 16 | `curve` | 연속 커브 | 36 | 64×88 | 2656/2176/1504/1040 | 11×16 | 24×32 | S자 연속 커브 |
+| 17 | `merge_left` | 합류 좌 | 27 | 70×88 | 2912/2640/1968/1296 | 12×16 | 26×32 | 왼쪽에서 합류 |
+| 18 | `merge_right` | 합류 우 | 28 | 70×88 | 2928/2656/1880/1296 | 12×16 | 26×32 | 오른쪽에서 합류 |
+| 19 | `keep_left` | 좌측 유지 | 3 | 47×87 | 2416/2152/1536/1056 | 8×16 | 17×32 | 살짝 좌측 + 막힌 우측 가지 |
+| 20 | `keep_right` | 우측 유지 | 4 | 47×87 | 2368/2112/1576/1056 | 8×16 | 17×32 | 좌측 유지 거울상 |
+| 21 | `under_side` | 지하차도 옆길 | 26 | 88×82 | 3752/3504/2656/1752 | 14×13 | 28×25 | 교량 밑 본선 + 우측 옆길 |
+| 22 | `roundabout_ccw` | 회전교차로 | 34, 35, 45, 46 | 58×78 | 2800/2352/1648/1200 | 12×16 | 24×32 | 반시계 링 + 좌하단 화살촉 (기본) |
+| 23 | `roundabout_ccw_right` | 회전교차로 우회전 | 34 | 72×78 | 2760/2272/1576/1128 | 14×15 | 28×30 | 3시 출구 (NaverRoundaboutExit 검증 3 o'clock) |
+| 24 | `roundabout_ccw_straight` | 회전교차로 직진 | 34 | 58×91 | 2880/2352/1600/1176 | 10×16 | 21×32 | 12시 출구 |
+| 25 | `roundabout_ccw_left` | 회전교차로 좌회전 | 34 | 73×78 | 2792/2312/1648/1128 | 14×15 | 28×29 | 9시 출구 |
+| 26 | `roundabout_ccw_back` | 회전교차로 (반시계) 유턴 | 34 | 60×78 | 3272/2784/1960/1368 | 13×16 | 25×32 | 6시 출구 (U턴) |
+| 27 | `roundabout_cw` | 회전교차로 (시계방향) | 32, 33, 43, 44 | 58×78 | 2888/2440/1704/1192 | 12×16 | 24×32 | 시계방향 링 (mirror) |
+| 28 | `roundabout_cw_left` | 회전교차로 (시계) 좌회전 | 32, 33, 43, 44 | 72×78 | 2856/2368/1680/1128 | 14×15 | 28×30 | 시계방향 9시 출구 |
+| 29 | `roundabout_cw_straight` | 회전교차로 (시계) 직진 | 32, 33, 43, 44 | 58×91 | 2912/2384/1640/1176 | 10×16 | 21×32 | 시계방향 12시 출구 |
+| 30 | `roundabout_cw_right` | 회전교차로 (시계) 우회전 | 32, 33, 43, 44 | 73×78 | 2808/2320/1584/1128 | 14×15 | 28×29 | 시계방향 3시 출구 |
+| 31 | `roundabout_cw_back` | 회전교차로 (시계) 유턴 | 32, 33, 43, 44 | 60×78 | 3288/2800/1984/1360 | 13×16 | 25×32 | 시계방향 6시 출구 |
+| 32 | `tunnel` | 지하차도·터널 직진 | 36 | 70×78 | 3888/3568/2504/1776 | 14×15 | 28×30 | 터널 문(아치) + 직진 화살 |
+| 33 | `tunnel_entry` | 터널 진입 | 36 | 74×76 | 5968/5736/4048/2896 | 14×14 | 28×28 | 이중 아치 터널 입구 (geom_tunnel) |
+| 34 | `underpass` | 지하차도 직진 | 36 | 90×78 | 3648/3280/2400/1592 | 14×12 | 28×24 | 교량 상판 사이 + 교각, 직진 화살 |
+| 35 | `overpass` | 고가도로 진입 | 36 | 88×84 | 3176/2664/1936/1280 | 14×13 | 28×26 | 램프 + 직진 화살 + 상단 상판 |
+| 36 | `tollgate` | 톨게이트 | 36 | 88×92 | 3184/2904/2064/1416 | 14×14 | 28×29 | 차단기 + TG 태그 |
+| 37 | `tollgate_auto` | 톨게이트 (하이패스) | 36 | 88×92 | 3488/3208/2280/1616 | 14×14 | 28×29 | 차단기 + AUTO 태그 |
+| 38 | `highway_straight` | 고속도로 직진 | 36 | 86×74 | 4648/4368/3200/2112 | 14×12 | 28×23 | 차로 레일 + 직진 화살 |
+| 39 | `highway_in` | 고속도로 진입 | 14 | 78×88 | 3480/3240/2400/1672 | 14×15 | 28×31 | 램프 합류 + IN 태그 (AA 14) |
+| 40 | `rest_area` | 휴게소 | — | 75×84 | 4888/4888/3632/2544 | 12×16 | 28×31 | 포크·나이프 + 우측 출구 화살 (비화살 복합) |
+| 41 | `destination` | 목적지 도착 | 39, 40, 41, 42 | 64×88 | 2408/1704/1216/872 | 12×16 | 24×32 | 체커 깃발 |
+| 42 | `roundabout_ccw_clock_01` | 반시계 1시 (30°, ccw) | — | 52×87 | 2864/2528/1824/1232 | 10×16 | 19×32 | explicit clockwise bearing, no ordinal fallback |
+| 43 | `roundabout_ccw_clock_02` | 반시계 2시 (60°, ccw) | — | 68×71 | 2712/2352/1688/1152 | 14×14 | 28×28 | explicit clockwise bearing, no ordinal fallback |
+| 44 | `roundabout_ccw_clock_03` | 반시계 3시 (90°, ccw) | — | 74×67 | 2560/2192/1528/1080 | 14×12 | 28×24 | explicit clockwise bearing, no ordinal fallback |
+| 45 | `roundabout_ccw_clock_04` | 반시계 4시 (120°, ccw) | — | 68×67 | 2688/2336/1608/1128 | 14×13 | 28×27 | explicit clockwise bearing, no ordinal fallback |
+| 46 | `roundabout_ccw_clock_05` | 반시계 5시 (150°, ccw) | — | 52×70 | 2840/2496/1752/1216 | 12×16 | 24×32 | explicit clockwise bearing, no ordinal fallback |
+| 47 | `roundabout_ccw_clock_06` | 반시계 6시 (180°, ccw) | — | 52×79 | 2720/2408/1712/1192 | 11×16 | 21×32 | explicit clockwise bearing, no ordinal fallback |
+| 48 | `roundabout_ccw_clock_07` | 반시계 7시 (210°, ccw) | — | 54×72 | 2704/2408/1696/1216 | 12×16 | 24×32 | explicit clockwise bearing, no ordinal fallback |
+| 49 | `roundabout_ccw_clock_08` | 반시계 8시 (240°, ccw) | — | 70×69 | 2640/2312/1632/1136 | 14×13 | 28×27 | explicit clockwise bearing, no ordinal fallback |
+| 50 | `roundabout_ccw_clock_09` | 반시계 9시 (270°, ccw) | — | 77×69 | 2552/2200/1560/1056 | 14×12 | 28×24 | explicit clockwise bearing, no ordinal fallback |
+| 51 | `roundabout_ccw_clock_10` | 반시계 10시 (300°, ccw) | — | 70×71 | 2632/2304/1608/1120 | 14×14 | 28×28 | explicit clockwise bearing, no ordinal fallback |
+| 52 | `roundabout_ccw_clock_11` | 반시계 11시 (330°, ccw) | — | 54×87 | 2752/2408/1664/1184 | 10×16 | 20×32 | explicit clockwise bearing, no ordinal fallback |
+| 53 | `roundabout_ccw_clock_12` | 반시계 12시 (0°, ccw) | — | 50×94 | 2880/2520/1752/1256 | 9×16 | 17×32 | explicit clockwise bearing, no ordinal fallback |
+| 54 | `roundabout_cw_clock_01` | 시계 1시 (30°, cw) | — | 54×87 | 2808/2464/1752/1184 | 10×16 | 20×32 | explicit clockwise bearing, no ordinal fallback |
+| 55 | `roundabout_cw_clock_02` | 시계 2시 (60°, cw) | — | 70×71 | 2672/2344/1656/1120 | 14×14 | 28×28 | explicit clockwise bearing, no ordinal fallback |
+| 56 | `roundabout_cw_clock_03` | 시계 3시 (90°, cw) | — | 77×69 | 2560/2208/1496/1056 | 14×12 | 28×24 | explicit clockwise bearing, no ordinal fallback |
+| 57 | `roundabout_cw_clock_04` | 시계 4시 (120°, cw) | — | 70×69 | 2720/2392/1632/1136 | 14×13 | 28×27 | explicit clockwise bearing, no ordinal fallback |
+| 58 | `roundabout_cw_clock_05` | 시계 5시 (150°, cw) | — | 54×72 | 2824/2520/1712/1216 | 12×16 | 24×32 | explicit clockwise bearing, no ordinal fallback |
+| 59 | `roundabout_cw_clock_06` | 시계 6시 (180°, cw) | — | 52×79 | 2712/2408/1688/1192 | 11×16 | 21×32 | explicit clockwise bearing, no ordinal fallback |
+| 60 | `roundabout_cw_clock_07` | 시계 7시 (210°, cw) | — | 52×70 | 2840/2496/1752/1216 | 12×16 | 24×32 | explicit clockwise bearing, no ordinal fallback |
+| 61 | `roundabout_cw_clock_08` | 시계 8시 (240°, cw) | — | 68×67 | 2704/2344/1624/1128 | 14×13 | 28×27 | explicit clockwise bearing, no ordinal fallback |
+| 62 | `roundabout_cw_clock_09` | 시계 9시 (270°, cw) | — | 74×67 | 2616/2256/1576/1080 | 14×12 | 28×24 | explicit clockwise bearing, no ordinal fallback |
+| 63 | `roundabout_cw_clock_10` | 시계 10시 (300°, cw) | — | 68×71 | 2776/2424/1672/1152 | 14×14 | 28×28 | explicit clockwise bearing, no ordinal fallback |
+| 64 | `roundabout_cw_clock_11` | 시계 11시 (330°, cw) | — | 52×87 | 2912/2576/1768/1232 | 10×16 | 19×32 | explicit clockwise bearing, no ordinal fallback |
+| 65 | `roundabout_cw_clock_12` | 시계 12시 (0°, cw) | — | 50×94 | 2936/2568/1768/1256 | 9×16 | 17×32 | explicit clockwise bearing, no ordinal fallback |
+
+## 5. UI 마스크 23 (`manifest.ui` + `sprites.bin`)
+
+| name | 크기 (px) | anchor (ax,ay) | cell | 용도 |
+|---|---|---|---|---|
+| `aux_fill_l` | 4×12 | (0, 0) | — | 레거시 0xC05 aux 게이지 좌측 채움 조각 |
+| `aux_fill_m` | 1×12 | (0, 0) | — | 레거시 0xC05 aux 게이지 중앙 채움(반복) |
+| `aux_fill_r` | 4×12 | (0, 0) | — | 레거시 0xC05 aux 게이지 우측 채움 조각 |
+| `aux_frame` | 198×28 | (0, 0) | — | 레거시 0xC05 aux 게이지 프레임/눈금 |
+| `aux_marker` | 3×28 | (0, 0) | — | 레거시 0xC05 aux 게이지 현재 위치 마커 |
+| `ico_bus` | 11×11 | (0, 0) | — | 버스 아이콘 |
+| `ico_camera` | 11×9 | (0, 0) | — | 카메라 단속 아이콘 |
+| `ico_pin` | 10×15 | (0, 0) | — | 0x18 목적지 핀 |
+| `ico_tunnel` | 10×9 | (0, 0) | — | 터널 아이콘 |
+| `ico_warn` | 10×8 | (0, 0) | — | 안전 배지 경고 삼각 |
+| `lane_arrow` | 9×14 | (0, 0) | — | 차선 행 직진 화살표 |
+| `lane_box` | 17×17 | (0, 0) | — | 차선 박스(권장 차선 강조) |
+| `lane_div` | 2×15 | (0, 0) | — | 차선 구분선 |
+| `lane_ell` | 11×4 | (0, 0) | — | 차선 행 좌회전 표시(L) |
+| `lane_hp` | 14×8 | (0, 0) | — | 차선 행 하이패스(HP) |
+| `pill19_l` | 7×19 | (0, 0) | — | 배지 19px 좌측 캡 |
+| `pill19_m` | 1×19 | (0, 0) | — | 배지 19px 중앙(반복) |
+| `pill19_r` | 7×19 | (0, 0) | — | 배지 19px 우측 캡 |
+| `pill20_l` | 7×20 | (0, 0) | — | 배지 20px 좌측 캡 |
+| `pill20_m` | 1×20 | (0, 0) | — | 배지 20px 중앙(반복) |
+| `pill20_r` | 7×20 | (0, 0) | — | 배지 20px 우측 캡 |
+| `speed_disc` | 34×34 | (-17, -17) | 46×46 | 속도 링 내부 디스크 |
+| `speed_ring` | 44×44 | (-22, -22) | 46×46 | 속도 링(46×46 셀, 중심 23,23, 반경 22) |
+
+## 6. 글리프 스타일 9 (`glyphs.bin`, FHGL)
+
+| style | 폰트 | px | 글리프 수 | 용도 |
+|---|---|---|---|---|
+| `kr14` | Pretendard-Bold | 14 | 11,275 | 0x18/0x2C 한글 라벨·안전/카메라/터널 배지(주황 배지 포함), 완전 한글+숫자+라틴 |
+| `kr12` | Pretendard-Bold | 12 | 185 | 구버전 소형 한글(레거시 배지) |
+| `n13` | Pretendard-Bold | 13 | 95 | 소형 숫자(거리 폴백 최하단) |
+| `c38` | ChakraPetch-BoldItalic | 38 | 12 | 주 거리 최대 스타일(Chakra) |
+| `c30` | ChakraPetch-BoldItalic | 30 | 12 | 주 거리/다음 거리 큰 숫자 |
+| `c20` | ChakraPetch-BoldItalic | 20 | 2 | 다음 턴 거리 보조 |
+| `c24` | ChakraPetch-BoldItalic | 24 | 12 | 거리 폴백 2단계 |
+| `c17` | ChakraPetch-BoldItalic | 17 | 12 | 거리 폴백 3단계 |
+| `kr20` | Pretendard-Bold | 20 | 100 | v1.0.19 신규 — 0x18 상단 바 목적지/남은시간·거리 (`3시간 19분 · 264km`) |
+
+## 7. maneuver code → family (`code_map`)
+
+| code | 후보 family |
+|---|---|
+| 0 | `straight` |
+| 1 | `straight` |
+| 2 | `straight` |
+| 3 | `keep_left` |
+| 4 | `fork_right`, `keep_right` |
+| 5 | `slight_left` |
+| 6 | `slight_right` |
+| 7 | `left` |
+| 8 | `right` |
+| 9 | `sharp_left` |
+| 10 | `sharp_right` |
+| 11 | `uturn` |
+| 13 | `slight_left` |
+| 14 | `highway_in` |
+| 15 | `left` |
+| 16 | `right` |
+| 17 | `sharp_left` |
+| 18 | `sharp_right` |
+| 19 | `uturn` |
+| 20 | `uturn_right` |
+| 21 | `exit_left` |
+| 22 | `exit_right` |
+| 23 | `exit_left` |
+| 24 | `exit_right` |
+| 25 | `fork_left` |
+| 26 | `fork_right`, `under_side` |
+| 27 | `merge_left` |
+| 28 | `merge_right` |
+| 29 | `straight` |
+| 30 | `straight` |
+| 31 | `straight` |
+| 32 | `roundabout_cw`, `roundabout_cw_left`, `roundabout_cw_straight`, `roundabout_cw_right`, `roundabout_cw_back` |
+| 33 | `roundabout_cw`, `roundabout_cw_left`, `roundabout_cw_straight`, `roundabout_cw_right`, `roundabout_cw_back` |
+| 34 | `roundabout_ccw`, `roundabout_ccw_right`, `roundabout_ccw_straight`, `roundabout_ccw_left`, `roundabout_ccw_back` |
+| 35 | `roundabout_ccw` |
+| 36 | `straight`, `y_fork`, `fork_merge`, `curve`, `tunnel`, `tunnel_entry`, `underpass`, `overpass`, `tollgate`, `tollgate_auto`, `highway_straight` |
+| 39 | `destination` |
+| 40 | `destination` |
+| 41 | `destination` |
+| 42 | `destination` |
+| 43 | `roundabout_cw`, `roundabout_cw_left`, `roundabout_cw_straight`, `roundabout_cw_right`, `roundabout_cw_back` |
+| 44 | `roundabout_cw`, `roundabout_cw_left`, `roundabout_cw_straight`, `roundabout_cw_right`, `roundabout_cw_back` |
+| 45 | `roundabout_ccw` |
+| 46 | `roundabout_ccw` |
+
+## 8. 라벨 → family (`label_map`)
+
+| 라벨 | family |
+|---|---|
+| 직진 | `straight` |
+| 좌회전 | `left` |
+| 우회전 | `right` |
+| 완만한 좌회전 | `slight_left` |
+| 완만한 우회전 | `slight_right` |
+| 급좌회전 | `sharp_left` |
+| 급우회전 | `sharp_right` |
+| 유턴 | `uturn` |
+| 유턴 우 | `uturn_right` |
+| 좌측 분기 | `fork_left` |
+| 분기 좌 | `fork_left` |
+| 우측 분기 | `fork_right` |
+| 분기 우 | `fork_right` |
+| 출구 좌 | `exit_left` |
+| 출구 램프 좌 | `exit_left` |
+| 우측 진출 | `exit_right` |
+| 출구 우 | `exit_right` |
+| 출구 램프 우 | `exit_right` |
+| 분기 | `y_fork` |
+| 분기 후 합류 | `fork_merge` |
+| 연속 커브 | `curve` |
+| 합류 좌 | `merge_left` |
+| 합류 우 | `merge_right` |
+| 좌측 유지 | `keep_left` |
+| 우측 유지 | `keep_right` |
+| 지하차도 옆길 | `under_side` |
+| 회전교차로 | `roundabout_cw` |
+| 회전교차로 우회전 | `roundabout_cw_right` |
+| 회전교차로 직진 | `roundabout_cw_straight` |
+| 회전교차로 좌회전 | `roundabout_cw_left` |
+| 회전교차로 유턴 | `roundabout_cw_back` |
+| 지하차도·터널 직진 | `tunnel` |
+| 터널 | `tunnel` |
+| 터널 진입 | `tunnel_entry` |
+| 지하차도 직진 | `underpass` |
+| 고가도로 진입 | `overpass` |
+| 톨게이트 | `tollgate` |
+| 하이패스 | `tollgate_auto` |
+| 톨게이트 AUTO | `tollgate_auto` |
+| 고속도로 직진 | `highway_straight` |
+| 고속도로 진입 | `highway_in` |
+| 휴게소 | `rest_area` |
+| 목적지 도착 | `destination` |
+| 도착 | `destination` |
+
+## 9. 회전교차로 방위 매핑 (`roundabout_bearing_map`)
+
+| angle (°) | 시계(cw) | 반시계(ccw) |
+|---|---|---|
+| 30 | `roundabout_cw_clock_01` | `roundabout_ccw_clock_01` |
+| 60 | `roundabout_cw_clock_02` | `roundabout_ccw_clock_02` |
+| 90 | `roundabout_cw_clock_03` | `roundabout_ccw_clock_03` |
+| 120 | `roundabout_cw_clock_04` | `roundabout_ccw_clock_04` |
+| 150 | `roundabout_cw_clock_05` | `roundabout_ccw_clock_05` |
+| 180 | `roundabout_cw_clock_06` | `roundabout_ccw_clock_06` |
+| 210 | `roundabout_cw_clock_07` | `roundabout_ccw_clock_07` |
+| 240 | `roundabout_cw_clock_08` | `roundabout_ccw_clock_08` |
+| 270 | `roundabout_cw_clock_09` | `roundabout_ccw_clock_09` |
+| 300 | `roundabout_cw_clock_10` | `roundabout_ccw_clock_10` |
+| 330 | `roundabout_cw_clock_11` | `roundabout_ccw_clock_11` |
+| 0 | `roundabout_cw_clock_12` | `roundabout_ccw_clock_12` |
+
+- `roundabout_exit_map` 는 비어 있음: 출구 서수(exitno)는 더 이상 방향으로 변환하지 않고, 검증된 시계각(`roundabout_angle`/`next_roundabout_angle`)만 사용한다.
+
+## 10. v1.0.19 추가분 (`v1019_additions`)
+
+| 항목 | 값 |
+|---|---|
+| minibig_sprites | 65 (`minibig_<family>`, 1비트 마스크) |
+| minibig_box | 28×32 px |
+| minibig_thr | 105 |
+| kr20_style | Pretendard-Bold 20 px, 100 글리프 |
+| preserved.sprites_348_sha256 | `8bbc30c7d64fe11ddd6e99aea4466a506b14d506038b8135fb6d10ec3d331811` |
+| preserved.families_65_sha256 | `dc60dce3f84ab89862b42c71c60a179073ce12b203b3a9e0ff7c8783be7f145a` |
+| preserved.glyphs_8_styles_raw_prefix_bytes | 390,250 |
+
+## 11. 렌더러에서 아틀라스를 읽는 방법 (요약)
+
+- `sprites.bin` = zlib 압축 JSON `{"sprites": {name: {k, w, h, rows, ox?, oy?, ax?, ay?, cell?, pal?}}}`. `k="p"` 는 행 문자열 문자가 `'1'..'4'` → `PAL_MAIN[1..4]`(RIM/CORE/RIB/DARK), `k="m"` 은 `'#'` 마스크(런타임 색 틴트).
+- `glyphs.bin` = zlib 압축 FHGL 바이너리: `magic[4] 'FHGL' + ver u8 + n_styles u16`, 스타일마다 `name_len u8 + name + px u16 + n_glyphs u32 + n × (cp u32, adv_q u16(1/4 px), xoff i8, yoff i8, w u8, h u8) + 1비트 비트맵`.
+- `main_<family>` 스프라이트는 `ox,oy`(0x2C 존 기준 앵커)가 매니페스트/스프라이트에 있고, `blit_pal(zone, atlas, name)` 이 기본 위치로 그린다.
+
+---
+
+*자동 생성: `atlas_manifest.json` + `atlas/sprites.bin` (v1.0.19 원본) 에서 추출. 비밀값·개인정보 없음.*
+#################### END FILE: review/design/ATLAS_SPEC_v1019.md ####################
+
+
+#################### BEGIN FILE: review/design/render_packet_3zone.py ####################
+# -*- coding: utf-8 -*-
+"""render_packet_3zone.py - NaviHUD F10 3-zone dynamic HUD packet renderer (v1.1).
+
+v1.1: orange badge text (0x18 safety badge, 0x2C 비보호 / camera / tunnel badges) now uses the
+kr14 glyph style instead of kr12 -> small Korean is ~17 % wider and 1-2 px taller (legibility),
+kr14 covers every Hangul syllable + digits/Latin, zero missing glyphs on every badge label.
+Budgets unchanged: 0x18 <= 6,144 B, 0x2C <= 10,240 B (worst 0x18 4,248 B, worst 0x2C 10,224 B).
+The Bottom Aux 0x23 layer (208x32) is a 21D VECTOR gauge built by aux_gauge_21d.py (never 0xC05);
+the 200x32 NBT_RLE32 bitmap below is kept only for the legacy --aux-id 0xC05 test path.
+
+v1.0.18 (NaviHUD v2.1.3 arrow/roundabout integration, actual-v134-arrow-patch:v1):
+  * `resolve_family(atlas, code, label, roundabout_exit=-1, roundabout=False, roundabout_angle=None)`:
+    a VERIFIED roundabout bearing (`roundabout_angle` / `next_roundabout_angle`, 0=12 o'clock,
+    clockwise degrees, exact 30-degree steps only, roundabout code only) selects the
+    `roundabout_<cw|ccw>_clock_<01..12>` family from the 65-family atlas (41 original + 24 clock).
+    `roundabout_exit` is an ordinal and is no longer turned into a direction; an unverified or
+    non-30-degree bearing falls back to the label/generic roundabout family.
+  * Unknown maneuver codes return None (no arrow) instead of guessing `straight`; a label that
+    contradicts the code's direction (e.g. code 8 + 좌회전) is treated as unknown; code 20 with
+    no/유턴 label -> uturn_right; label 하이패스 with code 0/36 -> tollgate_auto.
+  * Everything else (3-zone layout, budgets, 0x23 aux, frozen nbt_rle32, original 41 families
+    and sprites byte-identical) is unchanged.
+
+v1.0.19 (2026-12-31, AllInOne v1.0.19; owner #20423/#20435):
+  * 0x18 top bar: the ETA token and the duplicate km are dropped from `street`/destination
+    (`00:13 264km` + remain_km 264 -> `3시간 19분 · 264km` in the new kr20 style, 20 px;
+    with a safety badge on the right it auto-compresses to `199분 · 264km`).
+  * 0x2C next-turn row 2x: `minibig_<family>` sprite (28x23..32) + Chakra c30/c20 distance
+    (`69m` ink 21 px); falls back c30->c24->c17->n13 when the middle column is narrow, and the
+    auto-simplify ladder retries the same level with the legacy small row before degrading.
+  * 0x2C vertical spacing (#20435): the enlarged next row is dropped by up to 8 px while the
+    rows above rise by up to 4 px (ink top >= 14, next row ink bottom <= 92, lane row untouched)
+    so the main distance (`225m`) and the next turn (`↰ 69m`) never crowd each other.
+  * Atlas v1.0.19: +65 `minibig_<family>` sprites (348->413 sprites) and +1 glyph style
+    `kr20` (Pretendard-Bold 20 px, 95 ASCII + `시간분·…` = 100 glyphs, 8->9 styles); the previous 348
+    sprites and 8 styles stay byte-identical (see host_build/augment_v1019_atlas.py).
+  * Budgets unchanged: 0x18 <= 6,144 B, 0x2C <= 10,240 B (next_big falls back automatically).
+
+Pure Python standard library only (Python 2.7 on the car `python -S` and Python 3 on the
+host).  No Pillow, no numpy, no FreeType: every glyph and every 3D arrow is pre-baked in
+`atlas/` (see atlas_manifest.json) and composed at runtime.
+
+Input: one `HudDisplayPacket`-shaped dict (NaviHUD v2.0.9 `toJson()` schema
+"navihud-hud-display-v1" - see HudDisplayPacket.kt) plus two optional host-side keys:
+    "destination"          : destination / road label for 0x18 (falls back to road_name)
+    "route_progress_pct"   : 0..100 route progress for the Bottom Aux gauge (default 0)
+
+Output (per packet):
+    0x18      286x42   centred pin + destination + remaining km + optional safety badge
+    0x2C      286x115  3D arrow (atlas) + distance + turn badge + next mini arrow + speed ring
+                       + camera / enforcement badge + lane row
+    aux       200x32   bottom auxiliary 2-colour (#FFFFFF + #FF8A00 ONLY) route progress gauge
+    each zone as raw NBT_RLE32 bytes (0x18 <= 6,144 B, 0x2C <= 10,240 B - auto-simplified).
+
+CLI:
+    python render_packet_3zone.py --json packet.json --out outdir/
+    python render_packet_3zone.py - --out outdir/          (packet JSON on stdin)
+    python render_packet_3zone.py --json packet.json --out outdir --preview-1x
+
+Library:
+    import render_packet_3zone as R
+    res = R.render_packet(packet_dict)
+    res["0x18"]["rle"], res["0x2C"]["rle"], res["aux"]["rle"]  -> raw NBT_RLE32 bytes
+"""
+from __future__ import division, print_function
+
+import hashlib
+import io
+import json
+import os
+import re
+import struct
+import sys
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import f10_roundabout_angle_bridge as RB
+import nbt_rle32  # noqa: E402  (frozen core, SHA-256 c072bb46...86d5)
+
+ATLAS_DIR = os.path.join(HERE, "atlas")
+MANIFEST_PATH = os.path.join(HERE, "atlas_manifest.json")
+
+W18, H18 = 286, 42
+W2C, H2C = 286, 115
+WAUX, HAUX = 200, 32
+# v1.0.19 next-turn row enlargement (tunable for the preview sweep)
+NEXT_MINI_PREFIX = u"minibig_"
+NEXT_DIST_STYLES = (u"c30", u"c24", u"c17")
+# v1.0.19 (#20435) vertical spacing of the enlarged next-turn row:
+# the main distance row may rise by up to NEXT_RAISE_PX (ink top >= NEXT_TOP_MIN) and the
+# next row may drop by up to NEXT_DROP_PX while its ink bottom stays <= NEXT_BOTTOM_MAX
+# (the lane row ink starts at ~94 on the 115 px 0x2C zone).
+NEXT_TOP_MIN = 14.0
+NEXT_BOTTOM_MAX = 92.0
+NEXT_RAISE_PX = 4.0
+NEXT_DROP_PX = 8.0
+BUDGET_18 = 6144
+BUDGET_2C = 10240
+
+CYAN = 0xFF22E5FF
+WHITE = 0xFFFFFFFF
+AMBER = 0xFFFF8A00
+RED = 0xFFFF2B30
+LANE = 0xFFC9D8E8
+DIV = 0xFF7E8FA6
+PAL_MAIN = [0, 0xFFB8FCFF, 0xFF00C4E8, 0xFF5CF2FF, 0xFF007594]
+
+# layout constants (approved v2 preview 3-zone metrics)
+CX_MID = 155.0          # stable middle text column centre between arrow slot and speed ring
+COL_L = 98
+COL_R = 212
+SPEED_CX, SPEED_CY = 238.0, 28.0
+SPEED_R = 22            # ring sprite cell 46x46, centre 23,23 -> blit at (cx-23, cy-23)
+AUX_X0, AUX_X1 = 4.0, 196.0
+
+WARN_LABEL = {u"school": u"보호", u"child": u"보호", u"child_zone": u"보호", u"school_zone": u"보호",
+              u"elderly": u"노인", u"elder": u"노인", u"slippery": u"미끄럼", u"slip": u"미끄럼"}
+CAM_LABEL = {1: u"과속", 2: u"신호", 3: u"구간", 4: u"이동식", 5: u"경고"}
+CAM_LABEL_FROM_TEXT = [(u"신호과속", u"신호"), (u"구간단속", u"구간"), (u"과속단속", u"과속"),
+                       (u"이동식", u"이동식"), (u"어린이보호", u"보호"), (u"교통약자", u"노인"),
+                       (u"과속방지턱", u"보호"), (u"공사", u"공사"), (u"사고", u"사고")]
+
+CODE_DEFAULT = {
+    0: u"straight", 1: u"straight", 2: u"straight", 29: u"straight", 30: u"straight", 31: u"straight",
+    36: u"straight",
+    7: u"left", 15: u"left", 8: u"right", 16: u"right",
+    5: u"slight_left", 13: u"slight_left", 6: u"slight_right",
+    9: u"sharp_left", 17: u"sharp_left", 10: u"sharp_right", 18: u"sharp_right",
+    11: u"uturn", 19: u"uturn", 20: u"uturn_right",
+    25: u"fork_left", 26: u"fork_right",
+    21: u"exit_left", 23: u"exit_left", 22: u"exit_right", 24: u"exit_right",
+    27: u"merge_left", 28: u"merge_right", 3: u"keep_left", 4: u"keep_right",
+    14: u"highway_in",
+    39: u"destination", 40: u"destination", 41: u"destination", 42: u"destination",
+}
+ROUNDABOUT_CCW = (34, 35, 45, 46)
+ROUNDABOUT_CW = (32, 33, 43, 44)
+
+
+# =========================================================================== atlas loading
+class Atlas(object):
+    def __init__(self, manifest_path=MANIFEST_PATH, atlas_dir=ATLAS_DIR):
+        self.atlas_dir = atlas_dir
+        with io.open(manifest_path, "r", encoding="utf-8") as fp:
+            self.manifest = json.load(fp)
+        raw = open(os.path.join(atlas_dir, "sprites.bin"), "rb").read()
+        txt = zlib.decompress(raw)
+        if not isinstance(txt, str) or (sys.version_info[0] == 3):
+            try:
+                txt = txt.decode("utf-8") if isinstance(txt, bytes) else txt
+            except Exception:
+                pass
+        self.sprites = json.loads(txt)["sprites"]
+        self.families = self.manifest["families"]
+        self.label_map = self.manifest.get("label_map", {})
+        self._rows = {}
+        self._styles = {}
+        self._load_glyphs()
+
+    # ---- sprites
+    def sprite(self, name):
+        return self.sprites[name]
+
+    def rows(self, name):
+        r = self._rows.get(name)
+        if r is None:
+            r = self.sprites[name]["rows"].split("\n")
+            self._rows[name] = r
+        return r
+
+    # ---- glyph atlas
+    def _load_glyphs(self):
+        # v1.0.1 (QNX Python 2.7 hotfix): bytearray, so blob[i] is an int on BOTH Python 2.7 and 3.
+        # zlib returns `bytes` on Py3 but a `str` on Py2, and `str[i]` is a 1-char str there ->
+        # `blob[..] >> (7 - (c & 7))` in draw_text died with "unsupported operand type(s) for >>: 'str' and 'int'"
+        # on the car.  bytearray slicing / struct.unpack_from / == b"FHGL" / .decode("ascii") all work on both.
+        raw = zlib.decompress(open(os.path.join(self.atlas_dir, "glyphs.bin"), "rb").read())
+        blob = bytearray(raw)
+        if blob[:4] != b"FHGL":
+            raise ValueError("bad glyph atlas magic")
+        off = 5
+        n_styles = struct.unpack_from("<H", raw, off)[0]
+        off += 2
+        for _ in range(n_styles):
+            nlen = struct.unpack_from("<B", raw, off)[0]
+            off += 1
+            name = blob[off:off + nlen].decode("ascii")
+            off += nlen
+            px = struct.unpack_from("<H", raw, off)[0]
+            off += 2
+            ng = struct.unpack_from("<I", raw, off)[0]
+            off += 4
+            glyphs = {}
+            for _i in range(ng):
+                cp, adv_q, xoff, yoff, w, h = struct.unpack_from("<IHbbBB", raw, off)
+                off += 10
+                rb = (w + 7) // 8
+                glyphs[cp] = (adv_q, xoff, yoff, w, h, off)
+                off += rb * h
+            self._styles[name] = {"px": px, "glyphs": glyphs, "blob": blob}
+
+    def text_metrics(self, style, text):
+        st = self._styles[style]
+        gl = st["glyphs"]
+        pen = 0.0
+        x0 = y0 = 1 << 20
+        x1 = y1 = -(1 << 20)
+        for ch in text:
+            g = gl.get(ord(ch))
+            if g is None:
+                g = gl.get(0x3F)  # '?' fallback
+                if g is None:
+                    continue
+            adv_q, xoff, yoff, w, h, _off = g
+            if w > 0:
+                px = int(round(pen + xoff))
+                if px < x0:
+                    x0 = px
+                if px + w > x1:
+                    x1 = px + w
+                if yoff < y0:
+                    y0 = yoff
+                if yoff + h > y1:
+                    y1 = yoff + h
+            pen += adv_q / 4.0
+        if x1 <= x0:
+            return {"adv": pen, "ink": (0.0, 0.0, 0.0, 0.0), "empty": True}
+        return {"adv": pen, "ink": (float(x0), float(y0), float(x1), float(y1)), "empty": False}
+
+    def text_w(self, style, text):
+        """Ink width (px) of `text`."""
+        m = self.text_metrics(style, text)
+        if m["empty"]:
+            return 0.0
+        return m["ink"][2] - m["ink"][0]
+
+    def text_h(self, style, text):
+        m = self.text_metrics(style, text)
+        if m["empty"]:
+            return 0.0
+        return m["ink"][3] - m["ink"][1]
+
+    def missing_glyphs(self, style, text):
+        """List the characters of `text` that have no glyph in `style` (they draw as '?' 0x3F)."""
+        gl = self._styles[style]["glyphs"]
+        out = []
+        for ch in text:
+            if ord(ch) not in gl and ch != u" ":
+                out.append(ch)
+        return out
+
+
+_ATLAS = None
+
+
+def get_atlas():
+    global _ATLAS
+    if _ATLAS is None:
+        _ATLAS = Atlas()
+    return _ATLAS
+
+
+# =========================================================================== zone + blitters
+class Zone(object):
+    def __init__(self, name, w, h):
+        self.name = name
+        self.w = w
+        self.h = h
+        self.buf = [0] * (w * h)
+        self.elems = []
+
+    def add(self, name, bbox):
+        x0 = max(0, int(bbox[0]))
+        y0 = max(0, int(bbox[1]))
+        x1 = min(self.w, int(bbox[2]))
+        y1 = min(self.h, int(bbox[3]))
+        if x1 <= x0 or y1 <= y0:
+            return None
+        if bbox[0] < 0 or bbox[1] < 0 or bbox[2] > self.w or bbox[3] > self.h:
+            raise ValueError("element %s clipped by zone %s: %r" % (name, self.name, (bbox,)))
+        self.elems.append((name, (x0, y0, x1, y1)))
+        return (x0, y0, x1, y1)
+
+    def overlaps(self):
+        bad = []
+        n = len(self.elems)
+        for i in range(n):
+            n1, a = self.elems[i]
+            for j in range(i + 1, n):
+                n2, b = self.elems[j]
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    bad.append((n1, a, n2, b))
+        return bad
+
+
+def blit_pal(zone, atlas, name, x=None, y=None):
+    """Blit a palette-indexed main sprite. Default position = its manifest anchor (ox, oy)."""
+    spr = atlas.sprite(name)
+    if x is None:
+        x = spr.get("ox", 0)
+    if y is None:
+        y = spr.get("oy", 0)
+    rows = atlas.rows(name)
+    buf = zone.buf
+    w = zone.w
+    h = zone.h
+    bx0 = by0 = 1 << 20
+    bx1 = by1 = -(1 << 20)
+    for r, row in enumerate(rows):
+        yy = y + r
+        if yy < 0 or yy >= h:
+            continue
+        base = yy * w
+        for c, ch in enumerate(row):
+            if ch == ".":
+                continue
+            xx = x + c
+            if xx < 0 or xx >= w:
+                continue
+            buf[base + xx] = PAL_MAIN[ord(ch) - 48]
+            if xx < bx0:
+                bx0 = xx
+            if xx > bx1:
+                bx1 = xx
+            if yy < by0:
+                by0 = yy
+            if yy > by1:
+                by1 = yy
+    if bx1 < bx0:
+        return None
+    return (bx0, by0, bx1 + 1, by1 + 1)
+
+
+def blit_mask(zone, atlas, name, x, y, color, max_cols=None):
+    """Blit a 1-bit mask sprite tinted with `color`; (x, y) is the sprite reference origin."""
+    spr = atlas.sprite(name)
+    x = int(round(x)) + spr.get("ax", 0)
+    y = int(round(y)) + spr.get("ay", 0)
+    rows = atlas.rows(name)
+    buf = zone.buf
+    w = zone.w
+    h = zone.h
+    bx0 = by0 = 1 << 20
+    bx1 = by1 = -(1 << 20)
+    for r, row in enumerate(rows):
+        yy = y + r
+        if yy < 0 or yy >= h:
+            continue
+        base = yy * w
+        lim = len(row) if max_cols is None else min(len(row), max_cols)
+        for c in range(lim):
+            if row[c] != "#":
+                continue
+            xx = x + c
+            if xx < 0 or xx >= w:
+                continue
+            buf[base + xx] = color
+            if xx < bx0:
+                bx0 = xx
+            if xx > bx1:
+                bx1 = xx
+            if yy < by0:
+                by0 = yy
+            if yy > by1:
+                by1 = yy
+    if bx1 < bx0:
+        return None
+    return (bx0, by0, bx1 + 1, by1 + 1)
+
+
+def blit_mask_centered(zone, atlas, name, cx, cy, color):
+    """Blit a cell sprite whose manifest (ax, ay) is relative to its cell centre (0,0)."""
+    return blit_mask(zone, atlas, name, cx, cy, color)
+
+
+def draw_text(zone, atlas, style, text, x, y, color, anchor="lt"):
+    """Draw `text` in `style`. Anchor: l/c/r + t/m/b relative to the string's INK bbox.
+
+    Returns the placed ink bbox (x0, y0, x1, y1) or None when the text is empty/outside.
+    """
+    if not text:
+        return None
+    st = atlas._styles[style]
+    gl = st["glyphs"]
+    blob = st["blob"]
+    m = atlas.text_metrics(style, text)
+    if m["empty"]:
+        return None
+    ix0, iy0, ix1, iy1 = m["ink"]
+    dx = 0.0
+    dy = 0.0
+    if anchor[0] == "c":
+        dx = x - (ix0 + ix1) / 2.0
+    elif anchor[0] == "r":
+        dx = x - ix1
+    else:
+        dx = x - ix0
+    if anchor[1] == "t":
+        dy = y - iy0
+    elif anchor[1] == "b":
+        dy = y - iy1
+    else:
+        dy = y - (iy0 + iy1) / 2.0
+    buf = zone.buf
+    w = zone.w
+    h = zone.h
+    pen = 0.0
+    bx0 = by0 = 1 << 20
+    bx1 = by1 = -(1 << 20)
+    for ch in text:
+        g = gl.get(ord(ch))
+        if g is None:
+            g = gl.get(0x3F)
+            if g is None:
+                continue
+        adv_q, xoff, yoff, gw, gh, off = g
+        if gw > 0 and gh > 0:
+            gx = int(round(dx + pen + xoff))
+            gy = int(round(dy + yoff))
+            rb = (gw + 7) // 8
+            for r in range(gh):
+                yy = gy + r
+                if yy < 0 or yy >= h:
+                    continue
+                base = yy * w
+                roff = off + r * rb
+                for c in range(gw):
+                    if (blob[roff + (c >> 3)] >> (7 - (c & 7))) & 1:
+                        xx = gx + c
+                        if xx < 0 or xx >= w:
+                            continue
+                        buf[base + xx] = color
+                        if xx < bx0:
+                            bx0 = xx
+                        if xx > bx1:
+                            bx1 = xx
+                        if yy < by0:
+                            by0 = yy
+                        if yy > by1:
+                            by1 = yy
+        pen += adv_q / 4.0
+    if bx1 < bx0:
+        return None
+    return (bx0, by0, bx1 + 1, by1 + 1)
+
+
+def union_bb(a, b):
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+# =========================================================================== formatting / mapping
+def fmt_dist(d):
+    """-1 / None -> None; < 1000 m -> 'NNNm'; else 'N.Nkm'."""
+    if d is None:
+        return None
+    try:
+        d = float(d)
+    except Exception:
+        return None
+    if d < 0:
+        return None
+    if d < 1000:
+        return u"%dm" % int(round(d))
+    if d < 100000:
+        v = d / 1000.0
+        return u"%.1fkm" % v
+    return u"%dkm" % int(round(d / 1000.0))
+
+
+def fmt_km(remain_km):
+    if remain_km is None:
+        return None
+    try:
+        v = float(remain_km)
+    except Exception:
+        return None
+    if v < 0:
+        return None
+    if v >= 10.0:
+        return u"%dkm" % int(round(v))
+    return u"%.1fkm" % v
+
+
+# ---- v1.0.19 top bar (0x18): remaining time + remaining distance only
+_ETA_RE = re.compile(u"(?:^|\\s)(\\d{1,2}:\\d{2})(?=\\s|$)")
+_KM_RE = re.compile(u"(\\d+(?:[.,]\\d+)?)\\s*km", re.IGNORECASE)
+
+
+def split_street_text(raw):
+    """Split the R0 `street` / destination summary into (eta, km_number, rest).
+
+    NaviHUD HudStreetFormatter writes one line such as `00:13 264km` (arrival time + remain km)
+    or a road name such as `산업로`.  v1.0.19: the ETA token and the km token are stripped from
+    the text because the 0x18 bar renders remain_min + remain_km itself (the old code produced
+    `00:13 264km 264km`).
+    """
+    if raw is None:
+        return None, None, u""
+    s = raw if isinstance(raw, type(u"")) else raw.decode("utf-8", "ignore")
+    s = s.strip()
+    eta = None
+    m = _ETA_RE.search(s)
+    if m:
+        eta = m.group(1)
+        s = (s[:m.start()] + u" " + s[m.end():]).strip()
+    km = None
+    m = _KM_RE.search(s)
+    if m:
+        km = m.group(1)
+        s = (s[:m.start()] + u" " + s[m.end():]).strip()
+    rest = u" ".join([p for p in s.split() if p])
+    return eta, km, rest
+
+
+def fmt_remain_min(remain_min, compact=False):
+    """199 -> '3시간 19분' (or '199분' when compact); 45 -> '45분'; 180 -> '3시간'."""
+    try:
+        m = int(remain_min)
+    except Exception:
+        return None
+    if m <= 0:
+        return None
+    if compact:
+        return u"%d분" % m
+    h, mm = divmod(m, 60)
+    if h > 0 and mm > 0:
+        return u"%d시간 %d분" % (h, mm)
+    if h > 0:
+        return u"%d시간" % h
+    return u"%d분" % mm
+
+
+def normalize_label(raw):
+    if raw is None:
+        return u""
+    s = raw if isinstance(raw, type(u"")) else raw.decode("utf-8", "ignore")
+    s = s.strip()
+    # strip tooltip suffix " (code 8)"
+    if u"(code" in s:
+        s = s.split(u"(code")[0].strip()
+    return s
+
+
+def resolve_family(atlas, code, label, roundabout_exit=-1, roundabout=False, roundabout_angle=None):
+    """Pick the atlas family key from AA maneuver code + Korean arrow_label."""
+    try:
+        code = int(code or 0)
+    except Exception:
+        code = 0
+    lab = normalize_label(label)
+    is_rb = roundabout or (code in ROUNDABOUT_CCW) or (code in ROUNDABOUT_CW) or (u"회전교차로" in lab)
+    if is_rb:
+        # The heading is authoritative only when its role and maneuver are verified.
+        if roundabout_angle is not None:
+            return RB.clock_family(code, roundabout_angle, set(f["key"] for f in atlas.families))
+        cw = code in ROUNDABOUT_CW or (u"해제방향" in lab)
+        dirn = None
+        if u"좌회전" in lab or u"좌측" in lab:
+            dirn = u"left"
+        elif u"우회전" in lab or u"우측" in lab:
+            dirn = u"right"
+        elif u"직진" in lab:
+            dirn = u"straight"
+        elif u"유턴" in lab or u"되돌" in lab:
+            dirn = u"back"
+        # roundabout_exit is an ordinal, not a clock direction.
+        if dirn is None:
+            return u"roundabout_cw" if cw else u"roundabout_ccw"
+        return (u"roundabout_cw_" if cw else u"roundabout_ccw_") + dirn
+    if code == 20 and (not lab or u"유턴" in lab):
+        return u"uturn_right"
+    if u"하이패스" in lab and code in (0, 36):
+        return u"tollgate_auto"
+    code_family = CODE_DEFAULT.get(code)
+    opposite = ((u"left",u"right"), (u"slight_left",u"slight_right"),
+                (u"sharp_left",u"sharp_right"), (u"fork_left",u"fork_right"),
+                (u"merge_left",u"merge_right"), (u"keep_left",u"keep_right"),
+                (u"exit_left",u"exit_right"), (u"uturn",u"uturn_right"))
+    def compatible(family):
+        if any((code_family,family) in ((a,b),(b,a)) for a,b in opposite):
+            return None
+        return family
+    if lab and lab in atlas.label_map:
+        return compatible(atlas.label_map[lab])
+    # substring fallbacks (labels like "우회전 (비보호)" etc.)
+    for key in (u"지하차도 옆길", u"고속도로 진입", u"고속도로 직진", u"고가도로 진입", u"지하차도", u"터널 진입",
+                u"톨게이트", u"하이패스", u"휴게소", u"목적지", u"분기 후 합류", u"연속 커브", u"완만한 좌회전",
+                u"완만한 우회전", u"급좌회전", u"급우회전", u"유턴", u"좌회전", u"우회전", u"직진"):
+        if key in lab and key in atlas.label_map:
+            return compatible(atlas.label_map[key])
+    if code == 0:
+        return None
+    return CODE_DEFAULT.get(code)
+
+
+def warn_label(warning_zone_type, fallback_text=None):
+    if fallback_text:
+        return fallback_text if isinstance(fallback_text, type(u"")) else fallback_text.decode("utf-8", "ignore")
+    t = (warning_zone_type or u"").strip()
+    if not t:
+        return None
+    if t in WARN_LABEL:
+        return WARN_LABEL[t]
+    for k, v in WARN_LABEL.items():
+        if k and k in t:
+            return v
+    return u"보호"
+
+
+def cam_label(camera_type, camera_type_label):
+    try:
+        ct = int(camera_type or 0)
+    except Exception:
+        ct = 0
+    if ct in CAM_LABEL:
+        return CAM_LABEL[ct]
+    lab = normalize_label(camera_type_label).replace(u" ", u"")
+    if lab:
+        for key, short in CAM_LABEL_FROM_TEXT:
+            if key in lab:
+                return short
+        return lab[:2]
+    return None
+
+
+# =========================================================================== pills / badges
+def pill_layout(atlas, text, icon_name, style=u"kr12", pad_l=5.0, pad_r=5.0, icon_gap=3.0, h=19):
+    tw = atlas.text_w(style, text) if text else 0.0
+    iw = 0.0
+    if icon_name:
+        iw = atlas.sprite(icon_name)["w"]
+    w = pad_l + (iw + (icon_gap if text else 0.0) if icon_name else 0.0) + tw + pad_r
+    return w
+
+
+def draw_pill(zone, atlas, text, x0, y0, w, h=19, icon_name=None, pad_l=5.0, icon_gap=3.0,
+              color=AMBER, style=u"kr12", border_color=None, border=True):
+    """Amber 9-slice pill (outline pillNN_l/m/r) + optional icon + text. Returns bbox."""
+    hh = 19 if h == 19 else 20
+    x0 = int(round(x0))
+    w = int(round(w))
+    bb = None
+    if border:
+        l_name = u"pill%d_l" % hh
+        m_name = u"pill%d_m" % hh
+        r_name = u"pill%d_r" % hh
+        cap = atlas.sprite(l_name)["w"]
+        mid_w = max(0, w - 2 * cap)
+        bb = union_bb(bb, blit_mask(zone, atlas, l_name, x0, y0, border_color or color))
+        for i in range(mid_w):
+            b = blit_mask(zone, atlas, m_name, x0 + cap + i, y0, border_color or color)
+            bb = union_bb(bb, b)
+        bb = union_bb(bb, blit_mask(zone, atlas, r_name, x0 + w - cap, y0, border_color or color))
+    tx = x0 + pad_l
+    if icon_name:
+        spr = atlas.sprite(icon_name)
+        iw, ih = spr["w"], spr["h"]
+        iy = y0 + (h - ih) / 2.0
+        bb = union_bb(bb, blit_mask(zone, atlas, icon_name, tx, iy, color))
+        tx += iw + icon_gap
+    if text:
+        th = atlas.text_h(style, text)
+        ty = y0 + (h - th) / 2.0
+        bb = union_bb(bb, draw_text(zone, atlas, style, text, tx, ty, color, anchor=u"lt"))
+    return bb, (x0, y0, x0 + w, y0 + h)
+
+
+# =========================================================================== 0x18
+def build_18(atlas, packet):
+    z = Zone(u"0x18", W18, H18)
+    dest = packet.get(u"destination") or packet.get(u"road_name") or u""
+    if not isinstance(dest, type(u"")):
+        dest = dest.decode("utf-8", "ignore")
+    dest = dest.strip()
+    km_txt = fmt_km(packet.get(u"remain_km"))
+    _eta_txt, _street_km, _road_txt = split_street_text(dest)
+    if not km_txt and _street_km:
+        km_txt = _street_km.replace(u",", u".") + u"km"
+    wz = packet.get(u"warning_zone_type") or u""
+    wd = packet.get(u"warning_dist_m")
+    badge_text = None
+    if packet.get(u"safety_badge_text"):
+        badge_text = packet.get(u"safety_badge_text")
+    elif wz and (wz.strip() if isinstance(wz, str) else wz):
+        lab = warn_label(wz)
+        dd = fmt_dist(wd)
+        badge_text = (lab + (u" " + dd if dd else u"")) if lab else None
+
+    region_right = W18
+    if badge_text:
+        if not isinstance(badge_text, type(u"")):
+            try:
+                badge_text = badge_text.decode("utf-8", "ignore")
+            except Exception:
+                pass
+        # v1.0.1: a bus-only lane badge (버스전용) uses the bus icon, every other safety badge the warning sign
+        badge_icon = u"ico_bus" if badge_text.startswith(u"버스") else u"ico_warn"
+        w = pill_layout(atlas, badge_text, badge_icon, style=u"kr14", pad_l=5.0, pad_r=5.0, icon_gap=3.0)
+        x0 = 278.0 - w
+        bb, rect = draw_pill(z, atlas, badge_text, x0, 11, w, h=20, icon_name=badge_icon,
+                             pad_l=5.0, icon_gap=3.0, color=AMBER, style=u"kr14")
+        z.add(u"protect_badge", rect)
+        region_right = int(round(x0)) - 10
+
+    # ---- v1.0.19: remaining time + remaining distance, large (kr20), no ETA / no duplicate km
+    pin_w, pin_gap = 10.0, 5.0
+    _big_style = u"kr20" if u"kr20" in atlas._styles else u"kr14"
+    _cands = []
+    _rm = fmt_remain_min(packet.get(u"remain_min"))
+    _rm_c = fmt_remain_min(packet.get(u"remain_min"), compact=True)
+    if _rm:
+        if km_txt:
+            _cands.append(_rm + u" \u00b7 " + km_txt)
+            if _rm_c and _rm_c != _rm:
+                _cands.append(_rm_c + u" \u00b7 " + km_txt)
+        else:
+            _cands.append(_rm)
+    elif km_txt and not _road_txt:
+        # no remaining-time value and the street line carried no road name (e.g. "00:13 264km")
+        _cands.append(km_txt)
+    # when remain_min is absent but a real road/destination name exists ("산업로", "세종시청") the
+    # legacy road + km row below is kept (kr14) instead of dropping the name.
+    _summary = None
+    for _c in _cands:
+        if atlas.text_w(_big_style, _c) <= region_right - 2.0 - (pin_w + pin_gap):
+            _summary = _c
+            break
+    if _summary is not None:
+        tw = atlas.text_w(_big_style, _summary)
+        group_w = pin_w + pin_gap + tw
+        x0 = int(round((region_right - group_w) / 2.0))
+        if x0 < 2:
+            x0 = 2
+        pb = blit_mask(z, atlas, u"ico_pin", x0, 13, CYAN)
+        z.add(u"pin_icon", pb)
+        tb = draw_text(z, atlas, _big_style, _summary, x0 + pin_w + pin_gap, 21, CYAN, anchor=u"lm")
+        if tb is not None:
+            z.add(u"dest_text", tb)
+        return z
+
+    if _road_txt or km_txt:
+        dest = _road_txt
+        # truncate destination with ... so pin + gap + text fits region_right
+        pin_w, pin_gap = 10.0, 4.0
+        full = (dest + u" " + km_txt) if (dest and km_txt) else (dest or km_txt)
+        max_ink = region_right - (pin_w + pin_gap if dest else 0.0) - 6.0
+        while dest and atlas.text_w(u"kr14", full) > max_ink and len(dest) > 1:
+            dest = dest[:-1]
+            full = dest + u"\u2026" + ((u" " + km_txt) if km_txt else u"")
+        if dest and atlas.text_w(u"kr14", full) > max_ink:
+            dest = u""
+            full = km_txt or u""
+        if full:
+            tw = atlas.text_w(u"kr14", full)
+            group_w = (pin_w + pin_gap + tw) if dest else tw
+            x0 = int(round((region_right - group_w) / 2.0))
+            if x0 < 2:
+                x0 = 2
+            if dest:
+                pb = blit_mask(z, atlas, u"ico_pin", x0, 10, CYAN)
+                z.add(u"pin_icon", pb)
+                tb = draw_text(z, atlas, u"kr14", full, x0 + pin_w + pin_gap, 14, CYAN, anchor=u"lt")
+            else:
+                tb = draw_text(z, atlas, u"kr14", full, region_right / 2.0, 21, CYAN, anchor=u"cm")
+            if tb is not None:
+                z.add(u"dest_text", tb)
+    return z
+
+
+# =========================================================================== 0x2C
+def _lane_items(atlas, packet):
+    """Return list of item kinds for the lane row (or None)."""
+    try:
+        n = int(packet.get(u"lane_count") or -1)
+    except Exception:
+        n = -1
+    if n < 2 or n > 8:
+        return None
+    rec = []
+    raw_rec = packet.get(u"recommended_lanes") or []
+    for v in raw_rec:
+        try:
+            iv = int(v)
+        except Exception:
+            continue
+        if 1 <= iv <= n:
+            rec.append(iv)
+    if not rec:
+        flags = packet.get(u"lane_active_flags") or u""
+        if isinstance(flags, bytes):
+            flags = flags.decode("utf-8", "ignore")
+        parts = [p for p in flags.split(",")]
+        if len(parts) == n:
+            rec = [i + 1 for i, p in enumerate(parts) if p.strip() == "1"]
+    recs = set(rec)
+    has_ell = bool(packet.get(u"lane_has_ellipsis"))
+    try:
+        sep = int(packet.get(u"lane_separator_after") if packet.get(u"lane_separator_after") is not None else -1)
+    except Exception:
+        sep = -1
+    if sep < 1 or sep >= n:
+        sep = -1
+    kinds = [(u"box" if (i + 1) in recs else u"arrow") for i in range(n)]
+    if has_ell and n >= 3:
+        # one slot is the nav ellipsis: replace a plain slot nearest the middle (never the recommended, never at the separator)
+        cand = [i for i in range(n) if kinds[i] == u"arrow" and (i + 1) != sep and (i + 2) != sep]
+        if cand:
+            mid = (n - 1) / 2.0
+            cand.sort(key=lambda i: abs(i - mid))
+            kinds[cand[0]] = u"ell"
+    if sep > 0:
+        kinds = kinds[:sep] + [u"div"] + kinds[sep:]
+    hp = bool(packet.get(u"lane_has_hipass"))
+    if hp:
+        kinds.append(u"hp")
+    return kinds
+
+
+def _lane_measure(atlas, kinds, gap, boxgap, hp_w, use_div=True, use_ell=True, use_hp=True):
+    items = []
+    for k in kinds:
+        if k == u"div" and not use_div:
+            continue
+        if k == u"ell" and not use_ell:
+            continue
+        if k == u"hp" and not use_hp:
+            continue
+        items.append(k)
+    if not items:
+        return [], 0.0
+    widths = {u"arrow": 9.0, u"box": 17.0, u"div": 2.0, u"ell": 11.0, u"hp": hp_w}
+    total = 0.0
+    for i, k in enumerate(items):
+        total += widths[k]
+        if i > 0:
+            prev = items[i - 1]
+            if prev == u"box" and k == u"box":
+                total += boxgap
+            elif k == u"hp":
+                total += 5.0
+            else:
+                total += gap
+    return items, total
+
+
+LADDER = [
+    dict(lite=False, flat=False, gap=15.0, boxgap=5.0, div=True, ell=True, hp=True, pad_turn=7.0, pad_cam=5.0,
+         cam_icon=True, pill_border=True, big_cap=u"c38"),
+    dict(lite=False, flat=False, gap=10.0, boxgap=4.0, div=False, ell=True, hp=True, pad_turn=6.0, pad_cam=4.0,
+         cam_icon=True, pill_border=True, big_cap=u"c38"),
+    dict(lite=True, flat=False, gap=10.0, boxgap=4.0, div=False, ell=True, hp=True, pad_turn=6.0, pad_cam=4.0,
+         cam_icon=True, pill_border=True, big_cap=u"c38"),
+    dict(lite=True, flat=False, gap=6.0, boxgap=2.0, div=False, ell=False, hp=True, pad_turn=5.0, pad_cam=3.0,
+         cam_icon=False, pill_border=True, big_cap=u"c38"),
+    dict(lite=True, flat=True, gap=5.0, boxgap=2.0, div=False, ell=False, hp=True, pad_turn=3.0, pad_cam=2.0,
+         cam_icon=False, pill_border=False, big_cap=u"c30"),
+    dict(lite=True, flat=True, solo=True, gap=4.0, boxgap=2.0, div=False, ell=False, hp=False, pad_turn=3.0,
+         pad_cam=2.0, cam_icon=False, pill_border=False, big_cap=u"c30"),
+]
+
+
+def build_2c(atlas, packet, level=0, next_big=True):
+    z = Zone(u"0x2C", W2C, H2C)
+    cfg = LADDER[min(level, len(LADDER) - 1)]
+    code = packet.get(u"arrow_code")
+    label = packet.get(u"arrow_label")
+    rb_exit = packet.get(u"roundabout_exit")
+    try:
+        rb_exit = int(rb_exit) if rb_exit is not None else -1
+    except Exception:
+        rb_exit = -1
+    fam = resolve_family(atlas, code, label, rb_exit, bool(packet.get(u"roundabout")), packet.get(u"roundabout_angle"))
+    fam_entry = None
+    if fam is not None:
+        for f in atlas.families:
+            if f["key"] == fam:
+                fam_entry = f
+                break
+    if fam_entry is not None:
+        if cfg.get("solo"):
+            main_id = u"main_" + fam + u"__solo"
+        elif cfg.get("flat"):
+            main_id = u"main_" + fam + u"__flat"
+        elif cfg["lite"]:
+            main_id = u"main_" + fam + u"__lite"
+        else:
+            main_id = u"main_" + fam
+        bb = blit_pal(z, atlas, main_id)
+        if bb is not None:
+            z.add(u"turn_arrow_3d", bb)
+
+    # ---- elements to stack in the middle column
+    stack = []   # list of dicts describing draw callables
+
+    # 1) distance
+    d_txt = fmt_dist(packet.get(u"distance_m"))
+    dist_block = None
+    if d_txt:
+        num, unit = _split_dist(d_txt)
+        big_style = cfg.get("big_cap", u"c38")
+        w_num = atlas.text_w(big_style, num)
+        w_unit = atlas.text_w(u"c20", unit) if unit else 0.0
+        if w_num + (4.0 + w_unit if unit else 0.0) > (COL_R - COL_L) - 2:
+            big_style = u"c30"
+            w_num = atlas.text_w(big_style, num)
+        dist_block = {"num": num, "unit": unit, "style": big_style, "w_num": w_num, "w_unit": w_unit}
+
+    # 2) turn badge
+    turn_badge = None
+    if packet.get(u"unprotected_turn"):
+        turn_badge = u"비보호"
+
+    # 3) next turn (v1.0.19: enlarged - 2x mini sprite + c30/c20 distance; next_big=False = legacy row)
+    next_row = None
+    n_code = packet.get(u"next_arrow_code")
+    n_label = packet.get(u"next_arrow_label")
+    n_dist = fmt_dist(packet.get(u"next_distance_m"))
+    n_fam = resolve_family(atlas, n_code, n_label, roundabout_angle=packet.get(u"next_roundabout_angle"))
+    mid_avail = (COL_R - COL_L)
+    if next_big:
+        _mini_prefix = NEXT_MINI_PREFIX
+        _dist_styles = NEXT_DIST_STYLES
+        _gap_big, _gap_lite = 6.0, 4.0
+    else:
+        _mini_prefix = u"mini_"
+        _dist_styles = (u"n13",)
+        _gap_big, _gap_lite = 4.0, 2.0
+    if (n_code not in (None, 0) or n_label) and n_fam is not None:
+        mini_name = _mini_prefix + n_fam
+        if mini_name not in atlas.sprites:
+            mini_name = u"mini_" + n_fam
+        if mini_name in atlas.sprites:
+            ms = atlas.sprite(mini_name)
+            gap_n = _gap_big if not cfg["lite"] else _gap_lite
+            nblk = _next_dist_block(atlas, n_dist, mid_avail - ms["w"] - gap_n, _dist_styles)
+            ntw = nblk["tw"] if nblk else 0.0
+            next_row = {"mini": mini_name, "mw": ms["w"], "mh": ms["h"], "blk": nblk,
+                        "text": n_dist or u"", "tw": ntw, "gap": gap_n}
+    elif n_dist:
+        nblk = _next_dist_block(atlas, n_dist, mid_avail, _dist_styles)
+        ntw = nblk["tw"] if nblk else 0.0
+        next_row = {"mini": None, "mw": 0.0, "mh": 0.0, "blk": nblk, "text": n_dist, "tw": ntw, "gap": 0.0}
+
+    # ---- vertical stack metrics
+    gap_v = 6 if level == 0 else 5
+    h_dist = 0.0
+    if dist_block is not None:
+        h_dist = max(atlas.text_h(dist_block["style"], dist_block["num"]),
+                     atlas.text_h(u"c20", dist_block["unit"]) if dist_block["unit"] else 0.0)
+    h_badge = 19.0 if turn_badge else 0.0
+    h_next = 0.0
+    if next_row is not None:
+        h_next = max(next_row["mh"], next_row["blk"]["h"] if next_row["blk"] else 0.0, 16.0)
+    n_rows = (1 if dist_block is not None else 0) + (1 if turn_badge else 0) + (1 if next_row is not None else 0)
+    total_h = h_dist + h_badge + h_next + gap_v * max(0, n_rows - 1)
+    area_top, area_bot = 4.0, 88.0
+    y = area_top + max(0.0, (area_bot - area_top - total_h) / 2.0)
+    # v1.0.19 (#20435): widen the vertical gap between the main distance row (e.g. 225m) and
+    # the enlarged next-turn row: shift the rows above up by <= NEXT_RAISE_PX and the next
+    # row down by <= NEXT_DROP_PX, bounded so neither the top edge nor the lane row is touched.
+    raise_top = 0.0
+    drop_next = 0.0
+    if next_big and next_row is not None and (dist_block is not None or turn_badge):
+        raise_top = min(NEXT_RAISE_PX, max(0.0, y - NEXT_TOP_MIN))
+        drop_next = min(NEXT_DROP_PX, max(0.0, NEXT_BOTTOM_MAX - (y + total_h)))
+        y -= raise_top
+
+    # draw distance
+    if dist_block is not None:
+        num = dist_block["num"]
+        unit = dist_block["unit"]
+        style = dist_block["style"]
+        w_num = dist_block["w_num"]
+        w_unit = dist_block["w_unit"]
+        total_w = w_num + (4.0 + w_unit if unit else 0.0)
+        x1 = int(round(CX_MID - total_w / 2.0))
+        bb1 = draw_text(z, atlas, style, num, x1, y, WHITE, anchor=u"lt")
+        bb = bb1
+        if unit and bb1 is not None:
+            bb2 = draw_text(z, atlas, u"c20", unit, x1 + w_num + 4.0, bb1[3], CYAN, anchor=u"lb")
+            bb = union_bb(bb, bb2)
+        z.add(u"dist", bb)
+        y += h_dist + gap_v
+    # draw turn badge
+    if turn_badge:
+        pad = cfg["pad_turn"]
+        w = pill_layout(atlas, turn_badge, None, style=u"kr14", pad_l=pad, pad_r=pad)
+        if not cfg.get("pill_border", True):
+            w = atlas.text_w(u"kr14", turn_badge) + pad * 2
+        bb, rect = draw_pill(z, atlas, turn_badge, CX_MID - w / 2.0, y, w, h=19, icon_name=None,
+                             pad_l=pad, color=AMBER, style=u"kr14", border=cfg.get("pill_border", True))
+        z.add(u"badge_unprotected", rect)
+        y += h_badge + gap_v
+    # draw next row
+    if next_row is not None:
+        y += raise_top + drop_next
+        mw = next_row["mw"]
+        blk = next_row["blk"]
+        tw = blk["tw"] if blk else 0.0
+        gap = next_row["gap"] if mw else 0.0
+        total_w = (mw + gap if mw else 0.0) + tw
+        sx = int(round(CX_MID - total_w / 2.0))
+        row_h = h_next
+        if next_row["mini"]:
+            ms = atlas.sprite(next_row["mini"])
+            my = int(round(y + (row_h - ms["h"]) / 2.0))
+            bb = blit_mask(z, atlas, next_row["mini"], sx, my, CYAN)
+            z.add(u"next_turn_arrow", bb)
+        if blk is not None:
+            tx = sx + (mw + gap if mw else 0.0)
+            if blk["style"] == u"n13":
+                tb = draw_text(z, atlas, u"n13", blk["num"], tx, y + (row_h - blk["h"]) / 2.0, CYAN, anchor=u"lt")
+                z.add(u"next_turn_dist", tb)
+            else:
+                ty = y + (row_h - blk["h_num"]) / 2.0
+                bb1 = draw_text(z, atlas, blk["style"], blk["num"], tx, ty, CYAN, anchor=u"lt")
+                bb = bb1
+                if blk["unit"] and bb1 is not None:
+                    bb2 = draw_text(z, atlas, u"c20", blk["unit"], tx + blk["w_num"] + 3.0, bb1[3], CYAN, anchor=u"lb")
+                    bb = union_bb(bb, bb2)
+                z.add(u"next_turn_dist", bb)
+        y += h_next + gap_v
+
+    # ---- speed limit ring (fixed spot 238, 28)
+    speed = packet.get(u"speed_limit_kmh")
+    try:
+        speed = int(speed or 0)
+    except Exception:
+        speed = 0
+    if speed > 0:
+        s_txt = u"%d" % speed
+        sbb = blit_mask_centered(z, atlas, u"speed_disc", SPEED_CX, SPEED_CY, WHITE)
+        style = u"c24" if len(s_txt) <= 2 else u"c17"
+        draw_text(z, atlas, style, s_txt, SPEED_CX, SPEED_CY, 0, anchor=u"cm")  # punch out digits (transparent)
+        sbb = union_bb(sbb, blit_mask_centered(z, atlas, u"speed_ring", SPEED_CX, SPEED_CY, RED))
+        z.add(u"speed_circle_%s" % s_txt, sbb)
+
+    # ---- camera / enforcement badge (bottom right)
+    cam_badge_text = None
+    cam_icon = None
+    if packet.get(u"camera_present") or (packet.get(u"camera_dist_m") not in (None, -1)) or (packet.get(u"camera_type") not in (None, 0)):
+        lab = cam_label(packet.get(u"camera_type"), packet.get(u"camera_type_label"))
+        dd = fmt_dist(packet.get(u"camera_dist_m"))
+        if lab or dd:
+            cam_badge_text = (lab + (u" " + dd if dd else u"")) if lab else dd
+            cam_icon = u"ico_camera"
+    if cam_badge_text is None and (packet.get(u"sub_badge_type") or u"") == u"tunnel":
+        dd = fmt_dist(packet.get(u"sub_badge_dist_m"))
+        cam_badge_text = u"터널" + ((u" " + dd) if dd else u"")
+        cam_icon = u"ico_tunnel"
+    if cam_badge_text:
+        _place_side_badge(z, atlas, cam_badge_text, cam_icon if cfg["cam_icon"] else None, cfg["pad_cam"],
+                          border=cfg.get("pill_border", True))
+
+    # ---- lane row
+    kinds = _lane_items(atlas, packet)
+    if kinds:
+        hp_w = float(atlas.sprite(u"lane_hp")["w"])
+        avail = 276.0 - COL_L
+        g0, b0 = cfg["gap"], cfg["boxgap"]
+        configs = [(g0, b0, cfg["div"], cfg["ell"], cfg["hp"]),
+                   (max(6.0, g0 * 0.75), max(3.0, b0 - 1.0), cfg["div"], cfg["ell"], cfg["hp"]),
+                   (6.0, 2.0, False, True, True), (6.0, 2.0, False, False, True),
+                   (5.0, 2.0, False, False, False)]
+        chosen = None
+        for lcfg in configs:
+            items, total = _lane_measure(atlas, kinds, lcfg[0], lcfg[1], hp_w, lcfg[2], lcfg[3], lcfg[4])
+            if total <= avail:
+                chosen = (items, total, lcfg)
+                break
+        if chosen is None:
+            items, total = _lane_measure(atlas, kinds, 5.0, 2.0, hp_w, False, False, False)
+            chosen = (items, total, (5.0, 2.0, False, False, False))
+        items, total, lcfg = chosen
+        widths = {u"arrow": 9.0, u"box": 17.0, u"div": 2.0, u"ell": 11.0, u"hp": hp_w}
+        x = 276.0 - total
+        lane_cy = 101.5
+        for i, k in enumerate(items):
+            wv = widths[k]
+            if k == u"arrow":
+                mh = atlas.sprite(u"lane_arrow")["h"]
+                bb = blit_mask(z, atlas, u"lane_arrow", x, lane_cy - mh / 2.0 + 0.5, LANE)
+                z.add(u"lane_arrow_%d" % i, bb)
+            elif k == u"box":
+                mh = atlas.sprite(u"lane_box")["h"]
+                bb = blit_mask(z, atlas, u"lane_box", x, lane_cy - mh / 2.0, CYAN)
+                z.add(u"lane_box_%d" % i, bb)
+            elif k == u"div":
+                mh = atlas.sprite(u"lane_div")["h"]
+                bb = blit_mask(z, atlas, u"lane_div", x, lane_cy - mh / 2.0, DIV)
+                z.add(u"lane_div_%d" % i, bb)
+            elif k == u"ell":
+                mh = atlas.sprite(u"lane_ell")["h"]
+                bb = blit_mask(z, atlas, u"lane_ell", x, lane_cy - mh / 2.0, LANE)
+                z.add(u"lane_ell_%d" % i, bb)
+            elif k == u"hp":
+                mh = atlas.sprite(u"lane_hp")["h"]
+                bb = blit_mask(z, atlas, u"lane_hp", x, lane_cy - mh / 2.0, LANE)
+                z.add(u"lane_hp", bb)
+            x += wv
+            if i + 1 < len(items):
+                nxt = items[i + 1]
+                if k == u"box" and nxt == u"box":
+                    x += lcfg[1]
+                elif nxt == u"hp":
+                    x += 5.0
+                else:
+                    x += lcfg[0]
+    return z
+
+
+def cfg_gap(level):
+    return (15.0, 12.0, 9.0, 6.0)[min(level, 3)]
+
+
+def cfg_boxgap(level):
+    return 5.0 if level == 0 else (4.0 if level == 1 else (3.0 if level == 2 else 2.0))
+
+
+def _split_dist(txt):
+    """'180m' -> ('180','m'); '1.2km' -> ('1.2','km')"""
+    if txt.endswith(u"km"):
+        return txt[:-2], u"km"
+    if txt.endswith(u"m"):
+        return txt[:-1], u"m"
+    return txt, u""
+
+
+def _next_dist_block(atlas, txt, max_w, styles=None):
+    """v1.0.19 next-row distance block: Chakra digits (c30 -> c24 -> c17) + c20 unit.
+
+    Old row: n13 13 px (ink 9 px, 26 px wide for '69m').  New: c30 ink 21 px + c20 unit
+    ('69m' = 36 + 3 + 16 = 55 px), falling back to c24 / c17 / n13 when the middle column
+    (COL_L..COL_R = 114 px) is too narrow for the mini arrow + text.
+    """
+    if not txt:
+        return None
+    num, unit = _split_dist(txt)
+    for big in (styles or NEXT_DIST_STYLES):
+        if big == u"n13":
+            continue
+        if atlas.missing_glyphs(big, num):
+            continue
+        if unit and atlas.missing_glyphs(u"c20", unit):
+            continue
+        w_num = atlas.text_w(big, num)
+        w_unit = atlas.text_w(u"c20", unit) if unit else 0.0
+        tw = w_num + (3.0 + w_unit if unit else 0.0)
+        h_num = atlas.text_h(big, num)
+        h_unit = atlas.text_h(u"c20", unit) if unit else 0.0
+        if tw <= max_w:
+            return {"style": big, "num": num, "unit": unit, "w_num": w_num, "w_unit": w_unit,
+                    "tw": tw, "h_num": h_num, "h": max(h_num, h_unit)}
+    tw = atlas.text_w(u"n13", txt)
+    return {"style": u"n13", "num": txt, "unit": u"", "w_num": tw, "w_unit": 0.0,
+            "tw": tw, "h_num": atlas.text_h(u"n13", txt), "h": atlas.text_h(u"n13", txt)}
+
+
+def _place_side_badge(z, atlas, text, icon_name, pad=5.0, border=True):
+    """Bottom-right amber badge; tries y = 54 then 74, then narrower variants; never overlaps."""
+    def try_place(txt, icon, pads, y_candidates):
+        w = pill_layout(atlas, txt, icon, style=u"kr14", pad_l=pads, pad_r=pads, icon_gap=3.0)
+        if not border:
+            w = (atlas.text_w(u"kr14", txt) if txt else 0.0) + pads * 2
+        x0 = 278.0 - w
+        if x0 < COL_L:
+            return None
+        for y in y_candidates:
+            rect = (x0, y, 278.0, y + 19.0)
+            if _rect_free(z, rect):
+                return (txt, icon, pads, x0, y, w)
+        return None
+
+    attempts = [(text, icon_name, pad)]
+    if icon_name:
+        attempts.append((text, None, pad))
+    if u" " in text:
+        head, tail = text.rsplit(u" ", 1)
+        attempts.append((tail, icon_name, pad))
+        attempts.append((tail, None, 4.0))
+    for txt, ic, pd in attempts:
+        res = try_place(txt, ic, pd, (54.0, 74.0))
+        if res is not None:
+            txt, ic, pd, x0, y0, w = res
+            bb, rect = draw_pill(z, atlas, txt, x0, y0, w, h=19, icon_name=ic, pad_l=pd,
+                                 icon_gap=3.0, color=AMBER, style=u"kr14", border=border)
+            z.add(u"badge_cam", rect)
+            return rect
+    raise RuntimeError("no free slot for side badge: %r" % (text,))
+
+
+def _rect_free(z, rect):
+    x0, y0, x1, y1 = rect
+    if y0 < 0 or y1 > z.h or x0 < 0 or x1 > z.w:
+        return False
+    for _n, b in z.elems:
+        if b[0] < x1 and x0 < b[2] and b[1] < y1 and y0 < b[3]:
+            return False
+    return True
+
+
+# =========================================================================== Bottom Aux (200 x 32, exact 2 colours)
+def build_aux(atlas, packet):
+    z = Zone(u"aux", WAUX, HAUX)
+    pct = packet.get(u"route_progress_pct")
+    if pct is None:
+        pct = packet.get(u"progress_pct")
+    if pct is None:
+        pct = packet.get(u"progress")
+    try:
+        pct = float(pct) if pct is not None else 0.0
+    except Exception:
+        pct = 0.0
+    frac = max(0.02, min(0.98, pct / 100.0))
+
+    # 1) white frame + quarter ticks (full 200x32 mask)
+    blit_mask(z, atlas, u"aux_frame", 0, 0, WHITE)
+    # 2) orange progress fill x 4 .. px_i-1
+    px_i = int(round(AUX_X0 + frac * (AUX_X1 - AUX_X0)))
+    end_x = px_i - 1
+    w_fill = end_x - int(AUX_X0)
+    if w_fill >= 8:
+        blit_mask(z, atlas, u"aux_fill_l", AUX_X0, 11, AMBER)
+        for i in range(4, w_fill - 4):
+            blit_mask(z, atlas, u"aux_fill_m", AUX_X0 + i, 11, AMBER)
+        blit_mask(z, atlas, u"aux_fill_r", end_x - 4, 11, AMBER)
+    else:
+        for i in range(max(2, w_fill)):
+            blit_mask(z, atlas, u"aux_fill_m", AUX_X0 + i, 11, AMBER)
+    # 3) white position marker (clamped inside frame)
+    mx = max(1, min(196, px_i - 1))
+    blit_mask(z, atlas, u"aux_marker", mx, 2, WHITE)
+    z.add(u"aux_route_gauge", (1, 2, 199, 30))
+    return z
+
+
+# =========================================================================== encode / verify / budget loop
+def encode_zone(zone):
+    px = zone.buf
+    rle = nbt_rle32.rle32_encode(px)
+    # v1.0.1 (QNX Python 2.7 hotfix): the frozen nbt_rle32.rle32_decode indexes its stream argument
+    # (stream[i] & 0x80).  On Py2 `bytes` is `str` and str[i] is a 1-char str -> TypeError; bytearray
+    # indexes to int on both Py2.7 and Py3 and is accepted as-is by the frozen core, so nbt_rle32.py
+    # stays byte-identical (SHA-256 c072bb46...86d5).
+    dec = nbt_rle32.rle32_decode(bytearray(rle), max_pixels=len(px))
+    if len(dec) != len(px):
+        raise AssertionError("decode length mismatch %d != %d (%s)" % (len(dec), len(px), zone.name))
+    for i in range(len(px)):
+        if (dec[i] & 0xFFFFFFFF) != (px[i] & 0xFFFFFFFF):
+            raise AssertionError("rle32 round-trip mismatch at %d (%s)" % (i, zone.name))
+    alphas = set()
+    colors = set()
+    for c in px:
+        if c != 0:
+            alphas.add((c >> 24) & 0xFF)
+            colors.add(c)
+            if c >> 24 != 0xFF:
+                raise AssertionError("non-binary alpha in %s: %08X" % (zone.name, c))
+    info = {
+        "inst": zone.name,
+        "size_px": [zone.w, zone.h],
+        "rle_bytes": len(rle),
+        "c05_payload_bytes": len(rle) + 10,
+        "opaque_pixels": sum(1 for c in px if c != 0),
+        "n_colors": len(colors),
+        "colors": ["0x%08X" % c for c in sorted(colors)],
+        "elements": [{"name": n, "bbox": list(b)} for n, b in zone.elems],
+        "overlaps": [list(map(str, o)) for o in zone.overlaps()],
+        "rle_sha256": hashlib.sha256(rle).hexdigest(),
+    }
+    return rle, info
+
+
+def render_packet(packet, atlas=None, max_level=5):
+    """Render one HudDisplayPacket dict -> dict of 3 zones with pixels + NBT_RLE32 bytes."""
+    atlas = atlas or get_atlas()
+    res = {}
+    # ---- 0x18 (with trimming loop if over budget - practically never needed)
+    z18 = build_18(atlas, packet)
+    rle18, info18 = encode_zone(z18)
+    if len(rle18) > BUDGET_18:
+        raise AssertionError("0x18 over budget: %d > %d" % (len(rle18), BUDGET_18))
+    res[u"0x18"] = {"w": W18, "h": H18, "px": z18.buf, "rle": rle18, "info": info18, "level": 0}
+
+    # ---- 0x2C with auto-simplify ladder (L0 full -> L5 minimal ornament)
+    # v1.0.19: at each level the enlarged next-turn row is tried first; if it does not fit, the
+    # legacy small next row is tried at the SAME level before degrading the main arrow further.
+    last = None
+    _done = False
+    for lv in range(0, max_level + 1):
+        for _big in (True, False):
+            z2c = build_2c(atlas, packet, level=lv, next_big=_big)
+            rle2c, info2c = encode_zone(z2c)
+            last = (z2c, rle2c, info2c, lv)
+            if len(rle2c) <= BUDGET_2C:
+                _done = True
+                break
+        if _done:
+            break
+    z2c, rle2c, info2c, lv = last
+    if len(rle2c) > BUDGET_2C:
+        raise AssertionError("0x2C over budget after auto-simplify: %d > %d" % (len(rle2c), BUDGET_2C))
+    if info2c["overlaps"]:
+        raise AssertionError("0x2C bbox overlap: %r" % (info2c["overlaps"],))
+    info2c["simplify_level"] = lv
+    res[u"0x2C"] = {"w": W2C, "h": H2C, "px": z2c.buf, "rle": rle2c, "info": info2c, "level": lv}
+
+    # ---- Bottom Aux (exact 2 colours #FFFFFF / #FF8A00 only)
+    zaux = build_aux(atlas, packet)
+    rleaux, infoaux = encode_zone(zaux)
+    cols = set(infoaux["colors"])
+    if cols != {"0xFFFFFFFF", "0xFFFF8A00"}:
+        raise AssertionError("aux must be exact 2 colours (#FFFFFF, #FF8A00): %r" % (cols,))
+    if infoaux["overlaps"]:
+        raise AssertionError("aux overlap")
+    res[u"aux"] = {"w": WAUX, "h": HAUX, "px": zaux.buf, "rle": rleaux, "info": infoaux, "level": 0}
+    return res
+
+
+# =========================================================================== CLI
+def _write_outputs(res, out_dir, preview=False):
+    if not os.path.isdir(out_dir):
+        os.makedirs(out_dir)
+    names = {u"0x18": "nav_0x18.rle32", u"0x2C": "nav_0x2C.rle32", u"aux": "nav_aux.rle32"}
+    manifest = {"schema": "f10-hud-3zone-render-v1", "zones": {}}
+    for k, fn in names.items():
+        z = res[k]
+        with open(os.path.join(out_dir, fn), "wb") as fp:
+            fp.write(z["rle"])
+        info = dict(z["info"])
+        info["file"] = fn
+        manifest["zones"][k] = info
+        if preview:
+            png = os.path.join(out_dir, fn.replace(".rle32", "_1x.png"))
+            nbt_rle32.write_preview_png(png, z["w"], z["h"], z["px"], 0x000000)
+    manifest["budget"] = {
+        "0x18_ok": res[u"0x18"]["info"]["rle_bytes"] <= BUDGET_18,
+        "0x2C_ok": res[u"0x2C"]["info"]["rle_bytes"] <= BUDGET_2C,
+        "0x18_bytes": res[u"0x18"]["info"]["rle_bytes"],
+        "0x2C_bytes": res[u"0x2C"]["info"]["rle_bytes"],
+        "aux_bytes": res[u"aux"]["info"]["rle_bytes"],
+        "simplify_level": res[u"0x2C"]["level"],
+    }
+    manifest["total_overlaps"] = sum(len(res[k]["info"]["overlaps"]) for k in names)
+    with io.open(os.path.join(out_dir, "render_manifest.json"), "w", encoding="utf-8") as fp:
+        fp.write(json.dumps(manifest, ensure_ascii=False, indent=1))
+    return manifest
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    json_path = None
+    out_dir = None
+    preview = False
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--json":
+            i += 1
+            json_path = argv[i]
+        elif a == "--out":
+            i += 1
+            out_dir = argv[i]
+        elif a == "--preview-1x":
+            preview = True
+        elif a in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        elif json_path is None and a != "-":
+            json_path = a
+        i += 1
+    if json_path is None:
+        print("usage: render_packet_3zone.py --json packet.json --out outdir/", file=sys.stderr)
+        return 2
+    if json_path == "-":
+        raw = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+    else:
+        raw = open(json_path, "rb").read()
+    text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+    packet = json.loads(text)
+    # allow {"packet": {...}} wrapper too
+    if isinstance(packet, dict) and "packet" in packet and isinstance(packet["packet"], dict) \
+            and "arrow_code" not in packet:
+        packet = packet["packet"]
+    res = render_packet(packet)
+    if out_dir is None:
+        out_dir = os.path.join(os.getcwd(), "nav_out")
+    man = _write_outputs(res, out_dir, preview=preview)
+    print("0x18: %5d B (budget %d) | 0x2C: %5d B (budget %d, simplify L%d) | aux: %4d B | overlaps: %d -> %s" % (
+        man["budget"]["0x18_bytes"], BUDGET_18, man["budget"]["0x2C_bytes"], BUDGET_2C,
+        man["budget"]["simplify_level"], man["budget"]["aux_bytes"], man["total_overlaps"], out_dir))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+#################### END FILE: review/design/render_packet_3zone.py ####################
+
+
+#################### BEGIN FILE: review/design/aux_gauge_21d.py ####################
+# -*- coding: utf-8 -*-
+"""aux_gauge_21d.py - Bottom Aux 0x23 (208x32) 21D vector BMW-orange progress gauge (v1.4).
+
+Real-car confirmed on the F10 520d NBT HUD terminal (inst 0x02), 2026-12-30:
+
+  * Layer 0x23 / 0x24 is 208x32 and shows ONLY 21D vector polygons.  A 0xC05 bitmap
+    sent to 0x23 gets `ResultAck OK` but draws nothing (IMG_1131: clientId=119 drew a
+    21D filled rectangle x=10..190, y=4..28 and it showed cleanly, not clipped).
+    -> this module NEVER builds a 0xC05 payload and the daemon never sends 0xC05 to 0x23.
+  * 21B [inst u16][colour u8] sets the colour of the polygons that follow.  Real-car
+    palette (IMG_1132, 4 cells left -> right):
+        0x02 = BMW orange     0x04 = bright white     0x05 = orange     0x0B = dark orange
+  * 21D [inst u16][item u16][type u8: 3=filled 2=line][n u8][n x (x i16, y i16)] big-endian.
+    The car test sent `0x220 0x23` clear, then one `21B` + one `21D` per item (item 1..4)
+    after `0x204 0x17/0x26/0x23 on`; that exact pair order is kept here.
+
+History of the 0x23 destination TIME progress gauge (progress_pct = ELAPSED 0 -> 100):
+  v1.1  white fill (0x04) + orange track/ticks, fill grows with elapsed pct
+  v1.2  (AllInOne v1.0.14, note d8dedda68f4d) drain LEFT -> RIGHT, white anchored RIGHT
+  v1.3  (AllInOne v1.0.15, note d374171cfeec) transparent drained cells: thin orange frame + ticks,
+        right-anchored white remaining fill, no solid track
+  v1.4  (AllInOne v1.0.16, 2026-12-31 10:10 KST - user final choice "Option B, 2nd, thickness 8px"):
+        ORANGE ONLY (0x02) - ZERO white (0x04) anywhere.  No outer box/frame.
+        * Main bar, 8 px tall (y=12..20, vertically centred), RIGHT-anchored at x1=190:
+              fill_x = clamp(10 + round(elapsed_frac * 180), 10, 190)
+              if fill_x < 190:  filled orange rect (fill_x, 12) - (190, 20)
+              pct=0   start    full 10..190   (180 px wide)  6 rects / 12 cmds / 150 B
+              pct=38  elapsed  bar  78..190   (112 px wide)  6 rects / 12 cmds / 150 B
+              pct=62  elapsed  bar 122..190   ( 68 px wide)  6 rects / 12 cmds / 150 B
+              pct=91  elapsed  bar 174..190   ( 16 px wide)  6 rects / 12 cmds / 150 B
+              pct=100 arrival  NO main bar  (markers + dots only) 5 rects / 10 cmds / 125 B
+        * Reference markers, also orange (0x02):
+              start bar  (10, 6)-(12, 26)    end bar (188, 6)-(190, 26)    (2 px wide)
+              bottom quarter dots at 25 / 50 / 75 %:
+              (55, 23)-(57, 26)  (100, 23)-(102, 26)  (145, 23)-(147, 26)   (2 x 3 px each)
+  Invalid values are clamped cleanly: < 0 -> 0 (full bar), > 100 -> 100 (no main bar).
+  Missing / None / non-numeric progress is NOT clamped to anything - the daemon hides
+  layer 0x23 instead (`0x220 0x23` clear + `0x204 0x23 00` hide; unchanged v1.1.1 rule).
+  The gauge functions therefore reject invalid input with ValueError; see `is_valid_progress()`.
+
+Pure Python 2.7 (QNX `python2.7 -S`) and Python 3 compatible, standard library only.
+"""
+import struct
+
+AUX_INST = 0x23
+AUX_W, AUX_H = 208, 32
+
+COLOR_ORANGE = 0x02      # IMG_1132: BMW orange
+COLOR_WHITE = 0x04       # IMG_1132: bright white (NOT used by v1.4 geometry)
+
+FKT_COLOUR = 0x21B
+FKT_POLY = 0x21D
+POLY_FILLED = 3
+POLY_LINE = 2
+
+BAR_X0, BAR_X1 = 10, 190   # car-verified visible rectangle (208x32 layer), 180 px span
+BAR_Y0, BAR_Y1 = 12, 20    # v1.4 main bar: 8 px tall, vertically centred inside 208x32
+BAR_H = BAR_Y1 - BAR_Y0    # 8
+MARK_X_W = 2               # start / end vertical marker width
+MARK_Y0, MARK_Y1 = 6, 26   # start / end vertical markers (20 px tall)
+DOT_Y0, DOT_Y1 = 23, 26    # bottom quarter tick dots (3 px tall)
+DOT_W = 2
+TICK_FRACS = (0.25, 0.50, 0.75)
+MIN_FRAC, MAX_FRAC = 0.0, 1.0  # elapsed fraction clamp: 0 = start (full bar), 1 = arrival (no bar)
+MAX_POINTS = 100           # 21D point count is one byte; keep well inside (Stream(400) limit)
+
+
+def is_valid_progress(pct):
+    """True only when a real numeric progress value was received (0..100; 0 is valid).
+
+    None / missing / empty / non-numeric / NaN / inf are NOT valid: the caller must hide
+    0x23 (0x220 clear + 0x204 0), never draw a fake bar.
+    """
+    if pct is None or isinstance(pct, bool):
+        return False
+    try:
+        v = float(pct)
+    except (TypeError, ValueError):
+        return False
+    if v != v or v in (float("inf"), float("-inf")):
+        return False
+    return True
+
+
+def progress_fraction(pct):
+    """Valid elapsed pct 0..100 -> clamped 0.0..1.0 fraction.  Invalid / missing -> ValueError."""
+    if not is_valid_progress(pct):
+        raise ValueError("progress missing/invalid: %r (no gauge - hide 0x23)" % (pct,))
+    v = float(pct)
+    f = v / 100.0
+    if f < MIN_FRAC:
+        return MIN_FRAC
+    if f > MAX_FRAC:
+        return MAX_FRAC
+    return f
+
+
+def remaining_fraction(pct):
+    """Fraction of the bar still filled: 1.0 at start (pct=0) -> 0.0 at arrival (pct=100)."""
+    return 1.0 - progress_fraction(pct)
+
+
+def fill_x(pct):
+    """LEFT edge (inclusive) of the remaining orange main bar for ELAPSED pct 0..100.
+
+    The bar shrinks LEFT -> RIGHT toward arrival and stays anchored on the RIGHT (x1 = 190).
+    The boundary is mapped over the car-verified bar x=10..190 and clamped to 10..190:
+        pct=0   -> 10   (bar 10..190  = 180 px)
+        pct=38  -> 78   (bar 78..190  = 112 px)
+        pct=62  -> 122  (bar 122..190 =  68 px)
+        pct=91  -> 174  (bar 174..190 =  16 px)
+        pct=100 -> 190  (width 0 -> no main bar rect; markers + dots only)
+    """
+    frac = progress_fraction(pct)
+    x = int(round(BAR_X0 + frac * (BAR_X1 - BAR_X0)))
+    if x < BAR_X0:
+        x = BAR_X0
+    if x > BAR_X1:
+        x = BAR_X1
+    return x
+
+
+def remaining_px(pct):
+    """Width in pixels of the remaining orange main bar: 180 at pct=0 down to 0 at pct=100."""
+    return BAR_X1 - fill_x(pct)
+
+
+def bar_rect(pct):
+    """The 8 px orange main bar (0x02, fill_x, 12, 190, 20) or None at arrival (pct>=100)."""
+    xf = fill_x(pct)
+    if xf >= BAR_X1:
+        return None
+    return (COLOR_ORANGE, xf, BAR_Y0, BAR_X1, BAR_Y1)
+
+
+def marker_rects():
+    """Start / end vertical orange reference bars (2 px wide, y=6..26), x1 / y1 exclusive."""
+    return [
+        (COLOR_ORANGE, BAR_X0, MARK_Y0, BAR_X0 + MARK_X_W, MARK_Y1),          # start (10,6)-(12,26)
+        (COLOR_ORANGE, BAR_X1 - MARK_X_W, MARK_Y0, BAR_X1, MARK_Y1),          # end  (188,6)-(190,26)
+    ]
+
+
+def dot_xs():
+    """Left x of the three 2 px bottom quarter tick dots: 55, 100, 145."""
+    out = []
+    for f in TICK_FRACS:
+        out.append(int(round(BAR_X0 + f * (BAR_X1 - BAR_X0))))
+    return out
+
+
+def dot_rects():
+    """Three 2x3 px orange quarter tick dots at the bottom: (55/100/145, 23)-(57/102/147, 26)."""
+    return [(COLOR_ORANGE, tx, DOT_Y0, tx + DOT_W, DOT_Y1) for tx in dot_xs()]
+
+
+def gauge_rects(pct):
+    """Ordered filled rectangles [(colour_idx, x0, y0, x1, y1), ...] (x1 / y1 exclusive).
+
+    v1.4 Option B (orange only, 0x02, ZERO white):
+      1) start + end vertical orange markers (2 px wide, y=6..26)
+      2) three bottom quarter tick dots (2 x 3 px, y=23..26) at x=55 / 100 / 145
+      3) 8 px orange main bar (fill_x..190, y=12..20) - omitted at pct >= 100 (arrival)
+
+    pct is ELAPSED progress 0..100 (0 = full 180 px bar, 100 = markers + dots only).
+    """
+    rects = list(marker_rects())
+    rects.extend(dot_rects())
+    bar = bar_rect(pct)
+    if bar is not None:
+        rects.append(bar)
+    return rects
+
+
+def rect_points(x0, y0, x1, y1):
+    """4 corners of a filled rectangle, same winding as the car test:
+    (x0,y0) (x1,y0) (x1,y1) (x0,y1)."""
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def colour_payload(inst, colour):
+    """21B [inst u16][colour u8]."""
+    return struct.pack(">HB", int(inst) & 0xFFFF, int(colour) & 0xFF)
+
+
+def polygon_payload(inst, item, pts, filled=True):
+    """21D [inst u16][item u16][type u8][n u8][n x (x i16, y i16) big-endian]."""
+    if len(pts) < 3 or len(pts) > MAX_POINTS:
+        raise ValueError("21D polygon point count out of range: %d" % len(pts))
+    head = struct.pack(">HHBB", int(inst) & 0xFFFF, int(item) & 0xFFFF,
+                       POLY_FILLED if filled else POLY_LINE, len(pts))
+    body = bytearray()
+    for p in pts:
+        if len(p) != 2:
+            raise ValueError("21D point must be (x, y): %r" % (p,))
+        body += struct.pack(">hh", int(p[0]), int(p[1]))
+    # bytes(bytearray) -> str on Py2.7, bytes on Py3; `head + ...` works on both.
+    return head + bytes(body)
+
+
+def build_aux_commands(pct, inst=AUX_INST):
+    """Commands to send AFTER `0x220 inst` clear + `0x204 inst 1` show, in exact order:
+
+        for every rect:  (0x21B, colour payload)  then  (0x21D, filled polygon payload)
+
+    Returns [(fkt, payload_bytes, label), ...].  Item ids are 1..N (unique per frame).
+    No 0xC05 is ever produced.
+    """
+    cmds = []
+    item = 0
+    for (col, x0, y0, x1, y1) in gauge_rects(pct):
+        item += 1
+        cmds.append((FKT_COLOUR, colour_payload(inst, col),
+                     "21B 0x%02X 색 0x%02X" % (inst, col)))
+        cmds.append((FKT_POLY, polygon_payload(inst, item, rect_points(x0, y0, x1, y1), True),
+                     "21D 0x%02X item %d %dx%d" % (inst, item, x1 - x0, y1 - y0)))
+    return cmds
+
+
+def commands_summary(cmds):
+    """{'commands', 'polygons', 'bytes'} for logs and tests."""
+    return {
+        "commands": len(cmds),
+        "polygons": sum(1 for c in cmds if c[0] == FKT_POLY),
+        "bytes": sum(len(c[1]) for c in cmds),
+        "fkts": sorted(set(c[0] for c in cmds)),
+    }
+#################### END FILE: review/design/aux_gauge_21d.py ####################
+
+
+#################### BEGIN FILE: review/design/parked_drive_renderer_v492.py ####################
+# -*- coding: utf-8 -*-
+"""parked_drive_renderer_v492.py — F10 HUD AllInOne v1.0.19 / hud_mode_auto.py v4.9.2
+PURE RENDERING + LAYOUT EXCERPT (PARKED · DRIVE · 6WB).
+
+Source: F10_HUD_AllInOne_Installer_v1.0.19.zip -> afternoon_kit_v4_7/hud_mode_auto.py
+        (KIT_VERSION "4.9.2 (2026-12-31)") — verbatim line blocks, nothing rewritten.
+Public copy for the design review: config/MOST/daemon/telemetry/CLI code is omitted;
+every block below carries its original line range `# --- [hud_mode_auto.py Lxxx-Lyyy ...] ---`
+so a reviewer can cite `hud_mode_auto.py:LINE` exactly as in the full file.
+
+WHAT LIVES WHERE (original hud_mode_auto.py line numbers)
+---------------------------------------------------------
+  L231-437   imports, zone sizes (0x18 286x42 / 0x2C 286x115), the whole colour palette
+             (HUD 3-zone + PARKED v3 + DRIVE B47 5-stage RPM + 6WB dual-zone cluster),
+             PARKED oil-gauge arc stops (ARC_STOPS / ARC_* geometry)
+  L957-1261  value formatters (_fmt_*), ITEM_DEFS, GAUGE_DEFS (PARKED gauge scales),
+             gauge_zone_color, GEAR_MAP, format_gear_display (digit-only 1..8),
+             format_rpm
+  L1482-1534 write_preview_png (host preview compositor, bg #1C1F26 = DRIVE_PREVIEW_BG)
+  L1536-2577 PARKED + DRIVE + 6WB renderers  <-- the design code
+      L1564-1683  _fmt_gauge_num, _mix_white, _rect_fill, _icon_tight, _blit_icon_ink,
+                  _blit_at_home, _draw_text_ink, _blit_string_ink
+      L1684-1873  _lerp_hex, drive_zone_color, drive_off_color, drive_glow_color,
+                  drive_gear_color, gear_badge_color, _gear_core, _draw_gear_tag
+      L1874-1937  parked_number, oil_temp_frac, oil_tip_facet, oil_tip_color,
+                  oil_needle_temp, _parked_avg, _parked_oil, _parked_grid_values
+      L1812-1836  PARKED_W/H, PARKED_TOP_W/H, PARKED_SAFE_TOP=12 (real-car top margin)
+      L1938-2151  render_parked_18 (0x18 연비 strip), _draw_gauge_numeral, _draw_oil_gauge,
+                  _draw_grid_cell
+      L2152-2215  render_parked_2c (0x2C oil gauge + 2x2 grid), render_parked
+      L2169-2190  DRIVE_W/H, DRIVE_TOP_W/H, DRIVE_RPM_MAX, DRIVE_SEGMENTS=20 ...
+      L2216-2305  b47_rpm_stage (B47 5-stage RPM colour), gear_fixed_color,
+                  drive_lit_segments, drive_metrics, _drive_values
+      L2306-2429  render_drive_18 (RPM digits + gear badge), render_drive_2c (tach bars),
+                  render_drive
+      L2431-2577  cluster_metrics, render_cluster (single bitmap), render_cluster_18_dual_gear
+                  (6WB 0x18/0x19 bitmap: panel + ///M + gear), render_cluster_18_dual,
+                  cluster_vector_speed (0x1F/0x20 21D vector large speed digits)
+
+COMPANION MODULES (not included here — pre-baked sprite/glyph data, binary)
+--------------------------------------------------------------------------
+  m_hud_atlas.py   (ATL)  RLE32-FLAT pre-baked HUD sprite/glyph atlas used by PARKED/DRIVE/6WB
+                          (kr/pn/un glyph styles, ico_fuel/avg/dpf/oil/cool/bat, pk2_* bars,
+                          g_tick_40..140, g_needle_40..140, m_logo_pk, m_logo_6wb, gear frames ...)
+  m_v46_gauge.py   (GAUGE) PARKED v3 oil-gauge arc band pixel table
+  m_6wb_vector.py  (M6V)   v4.7 baked 0x1F/0x20 21D vector polygons (speed digits 124 px, ///M h=22)
+  nbt_rle32.py             NBT_RLE32 encoder used by both HUD and cluster bitmaps
+
+OMITTED IN THIS EXCERPT (line markers `# --- [omitted ...] ---` show where)
+-------------------------------------------------------------------------
+  module docstring, config loaders, JSON/telemetry readers, quantise/resample helpers,
+  detect_nav/decide_mode, sport + F303 feed, MOST link (HudLink), daemon loop, CLI.
+
+Note: the excerpt is for reading/design only — it imports the companion modules above
+and is not meant to be executed standalone.  No credentials, no personal data, no local
+absolute paths (only device-side paths appear in comments such as /fs/ram3).
+"""
+
+
+# --- [omitted hud_mode_auto.py L1-L230 — hud_mode_auto.py module docstring (change history) — see review/01_ALLINONE_v1.0.19_SUMMARY.md] ---
+
+
+# --- [hud_mode_auto.py L231-L437 — imports + AllInOne v1.0.19 layout constants, zone sizes, colour palette, PARKED oil-gauge arc stops, 6WB cluster palette] ---
+
+from __future__ import print_function, division
+
+import os
+import sys
+import time
+import signal
+import math
+import struct
+import zlib
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+import nbt_rle32
+import m_hud_atlas as ATL
+import m_v46_gauge as GAUGE
+import m_6wb_vector as M6V
+
+KIT_VERSION = "4.9.2 (2026-12-31)"
+
+DEFAULT_WIDTH = 286
+DEFAULT_HEIGHT = 115
+DEFAULT_INST = 0x2C
+HUD_TOP_INST = 0x18               # v4.6 3-zone: top bitmap 0x18 (286x42) under the same frame 0x26
+HUD_TOP_WIDTH = 286
+HUD_TOP_HEIGHT = 42
+HUD_CONTAINER_INST = 0x17
+DEFAULT_FRAME = 0x26
+DEFAULT_ONCE_SECONDS = 15
+
+# v4.8: daemon anti-blink gate (PARKED 3 s floor + temp hysteresis) and cluster pacing
+PARKED_MIN_SEND_MS = 3000.0
+DRIVE_MIN_SEND_MS = 1500.0          # v4.9.2: was 800 ms (owner #20423 flicker; 1.5 s recommended)
+PARKED_TEMP_HYST_C = 2
+PARKED_GATE_KEYS = ("oil", "cool", "soot", "fuel", "avg", "battery", "ext")
+# v4.9.2: 0xC05 ResultAck wait cap (was answer_timeout 2.0 s) + DRIVE RPM deadband
+ACK_TIMEOUT_SECONDS = 1.0
+DRIVE_RPM_DEADBAND = 10.0           # rpm; wider jitter is held, 0 <-> positive always sends
+
+CLUSTER_TERM_INST = 0x00
+CLUSTER_CONTAINER_INST = 0x17
+CLUSTER_BITMAP_A = 0x18
+CLUSTER_BITMAP_B = 0x19
+CLUSTER_WIDTH = 305
+CLUSTER_HEIGHT = 44
+# v4.7 Dual-Zone cluster: 0x1F/0x20 221x158 21D vector speed plane
+CLUSTER_VEC_ENABLE = 1
+CLUSTER_VEC_A = 0x1F
+CLUSTER_VEC_B = 0x20
+CLUSTER_WHITE_IDX = 0x04
+CLUSTER_VEC_REFRESH_MS = 400.0
+CLUSTER_DUAL_GEAR_GAP = 26      # gap between ///M ink and gear frame ink (approved preview)
+CLUSTER_DUAL_GEAR_Y = 4         # gear frame top row in the 44 px strip (approved preview)
+CLUSTER_DUAL_LOGO_H = 22        # ///M vector height in the dual top strip (approved preview)
+
+# --------------------------------------------------------------------------- v4.4 neon palette (0xAARRGGBB, alpha 0 = transparent)
+CLEAR = 0x00000000
+WHITE = 0xFFFFFFFF
+ICE = 0xFFF2F7FF
+SKY = 0xFF38BDF8
+CYAN = 0xFF22D3EE
+CYAN_SOFT = 0xFF8FE3FF
+ORANGE = 0xFFFF6B1A
+AMBER = 0xFFFFB020
+GREEN = 0xFF2CEB68
+MINT = 0xFF22E0A8
+RED = 0xFFFF2438
+PINK = 0xFFF472B6
+VIOLET = 0xFFA78BFA
+MUTED = 0xFF8A93A6
+DARK_INK = 0xFF05121F
+
+# BMW ///M tricolor (brief IMG_1057 hexes)
+M_LIGHT = 0xFF0099E5              # BMW M light blue
+M_BLUE = 0xFF1D3F9E               # BMW M dark blue
+M_RED = 0xFFE22718                # BMW M red
+
+# ---- DRIVE (IMG_1057) palette
+RPM_CORE = 0xFFFFF6E8             # big RPM digits: warm white core
+RPM_LABEL = 0xFFFFE2C0            # small italic 'RPM' label
+RPM_GLOW_LOW = 0xFFFF8A1E         # amber neon glow (below redline)
+RPM_GLOW_HIGH = 0xFFFF2438        # crimson neon glow (at/above redline)
+GEAR_GREEN = 0xFF2CEB68           # emerald neon gear frame + glow
+GEAR_GREEN_CORE = 0xFFF2FFF2      # gear glyph core (green-white)
+GEAR_RED = 0xFFFF2438             # crimson neon gear frame + glow
+GEAR_RED_CORE = 0xFFFFF2F0        # gear glyph core (red-white)
+GEAR_AMBER = 0xFFFFB020           # (kept: legacy alias, unused by v4.3 gear logic)
+GEAR_MUTED = 0xFF9AA3B4
+DEMO_CORE = 0xFFFFD9A6            # [ DEMO ] text
+DEMO_LINE = 0xFFFFB454            # [ DEMO ] corner brackets
+FADE_LINE = 0xFFFFC27A            # fading accent lines beside RPM
+RAIL_DIM = 0xFF7E8899             # inactive (short) top rail
+RULER_TICK = 0xFF6C7788           # micro ruler ticks
+RULER_TICK_MAJOR = 0xFF9AA6B8     # ticks on the 1,000 rpm marks
+MARK_LIT = 0xFFF4F7FF             # 1..6 label lit
+MARK_DIM = 0xFF8D96A6             # 1..6 label unlit
+X1000_COLOR = 0xFF8D96A6          # 'x1000 r/min'
+DRIVE_OFF = 0xFF6F7787            # inactive segment outline (zones 0-4,999)
+DRIVE_OFF_RED = 0xFF7A2B33        # inactive segment outline (redline zone)
+DRIVE_OFF_FILL = 0xFF3A414D       # inactive segment faint fill
+DRIVE_OFF_FILL_RED = 0xFF4A2026   # inactive segment faint fill (redline zone)
+DRIVE_PREVIEW_BG = 0x1C1F26       # v4.5 preview composite bg (brief; v4.4 was 0x0B0D12)
+
+# IMG_1057 gauge zone anchors (brief v4.3)
+ZONE_ICE = 0xFFFFFFFF             # 0 rpm: crisp ice white
+ZONE_SKY = 0xFF38BDF8             # 3,000 rpm: sky blue
+ZONE_YELLOW = 0xFFFFD43B          # 3,000 rpm: vivid yellow-amber
+ZONE_GOLD = 0xFFFFA818            # 4,000 rpm: deep amber
+ZONE_ORANGE = 0xFFFF6B1A          # 5,000 rpm: intense orange
+ZONE_CRIMSON = 0xFFFF1F3A         # 5,000 rpm: blazing neon crimson
+ZONE_CRIMSON_HI = 0xFFFF3B55      # 6,000 rpm: hot crimson
+
+# ---- PARKED palette (shares the same design language)
+PARK_TICK = 0xFF5F6979            # zone ticks above parked bars
+TRACK_REF = 0xFFE8F2FF            # AVG reference mark
+
+# ---- v4.5 FINAL PARKED — owner design #14076 (per-metric neon colours)
+PK_C_FUEL = 0xFF00CFFF            # FUEL        cyan
+PK_C_AVG = 0xFF22E568             # FUEL ECONOMY green
+PK_C_DPF = 0xFFFFB020             # DPF         amber / gold
+PK_C_OIL = 0xFFFF4D2D             # OIL         red-orange
+PK_C_COOL = 0xFF2B8CFF            # COOLANT     blue
+PK_C_BAT = 0xFFFFD426             # BATTERY     yellow
+PK_DIM_CELL = 0xFF4B5464          # unlit bar cell (dark neutral)
+PK_LINE_COLOR = 0xFFE9EEF5        # bottom white connector polyline
+PK_NUM_CORE = 0xFFF7FBFF          # big numeral white core (thin neon ring behind)
+
+# ---- v4.6 3-zone palette (PARKED v3 + 3-zone DRIVE + fixed gear colours)
+RED_DPF = 0xFFFF3B30              # v4.6: DPF cell = RED (#FF3B30) - was amber #FFB020
+PK_C_DPF = RED_DPF                # DPF icon / label / numeral / unit / lit bar cells
+PK18_WHITE = 0xFFFFFFFF           # 0x18 ticks / needle
+PK_ICE = 0xFFE8F2FF               # gauge major ticks
+PK_TRACK = 0xFF2C3440             # v3 progressive-fill empty arc track (dark slate)
+PK_DIVIDER = 0xFF5F6979           # 2x2 grid crosshair dividers
+PK_TICK_MINOR = 0xFF8A94A6
+PK_SCALE_LABEL = 0xFF9AA6B8       # gauge 40 / 140 labels
+PK_C_NORMAL = 0xFF22E568          # 90 C emerald normal tick
+# B47 daily-driving 5-stage RPM curve (DRIVE 0x18)
+ST_IDLE = 0xFF7DD3FC
+ST_SKY = 0xFF38BDF8
+ST_GREEN = 0xFF22E568
+ST_AMBER = 0xFFFF9F1C
+ST_RED = 0xFFFF3B30
+# fixed gear colours (NEVER follow the RPM colour)
+GEAR_PN = 0xFF22E568              # P / N -> green
+GEAR_R = 0xFFFF3B30               # R     -> red
+GEAR_FWD = 0xFF2B9BFF             # forward digits 1..8 -> blue
+
+# PARKED v3 oil gauge arc thermal stops (12 flat facets, 300 deg sweep 40..140 C)
+ARC_STOPS = (
+    (0.00, 0xFF22D3EE), (0.18, 0xFF38BDF8), (0.42, 0xFF22E568),
+    (0.68, 0xFFFFD426), (0.86, 0xFFFF8A1E), (1.00, 0xFFFF3B30),
+)
+ARC_NDIR = 12
+ARC_VMIN = 40.0
+ARC_VMAX = 140.0
+ARC_SWEEP_DEG = 300.0
+ARC_A0_DEG = 120.0
+ARC_CX = 59.0
+ARC_CY = 62.0          # v4.9: 59 -> 62 (PARKED 0x2C safe top margin, see PARKED_SAFE_TOP)
+
+
+def _arc_lerp(a, b, t):
+    if t <= 0:
+        return a
+    if t >= 1:
+        return b
+    ar = (a >> 16) & 0xFF
+    ag = (a >> 8) & 0xFF
+    ab = a & 0xFF
+    br = (b >> 16) & 0xFF
+    bg = (b >> 8) & 0xFF
+    bb = b & 0xFF
+    r = int(round(ar + (br - ar) * t))
+    g = int(round(ag + (bg - ag) * t))
+    bl = int(round(ab + (bb - ab) * t))
+    return 0xFF000000 | (r << 16) | (g << 8) | bl
+
+
+def _make_arc_band_colors():
+    out = []
+    for i in range(ARC_NDIR):
+        t = (i + 0.5) / float(ARC_NDIR)
+        c = ARC_STOPS[-1][1]
+        for k in range(len(ARC_STOPS) - 1):
+            t0, c0 = ARC_STOPS[k]
+            t1, c1 = ARC_STOPS[k + 1]
+            if t <= t1:
+                c = _arc_lerp(c0, c1, (t - t0) / (t1 - t0))
+                break
+        out.append(c)
+    return out
+
+
+ARC_BAND_COLORS = _make_arc_band_colors()
+
+# ---- 6WB cluster palette
+CLUSTER_BG = 0xFF070A10           # dark glass panel fill
+CLUSTER_EDGE = 0xFF243040          # hairline panel edge
+CLUSTER_GEAR = 0xFF2CEB68         # neon emerald gear frame
+CLUSTER_GEAR_RED = 0xFFFF2438     # reverse gear = crimson
+CLUSTER_GEAR_CORE = 0xFFF2FFF2
+CLUSTER_SPEED_CORE = 0xFFFFFFFF   # big white speed digits
+CLUSTER_SPEED_GLOW = 0xFF9FD8FF   # cool white-blue glow
+CLUSTER_KMH = 0xFF8FE3FF          # ice-cyan italic km/h
+CLUSTER_DIV = 0xFF34465A          # slanted divider
+
+
+# --- [omitted hud_mode_auto.py L438-L453 — _log()] ---
+
+
+# --- [hud_mode_auto.py L454-L459 — clamp() helper] ---
+
+def clamp(v, lo, hi):
+    if v < lo:
+        return lo
+    if v > hi:
+        return hi
+    return v
+
+
+# --- [omitted hud_mode_auto.py L460-L647 — hex/size parsing, file read helpers, DEFAULT_CONF table, load_conf, cfg_float/cfg_int/cfg_hex] ---
+
+
+# --- [hud_mode_auto.py L648-L660 — cfg_parked_items() — PARKED item key parsing] ---
+
+def cfg_parked_items(cfg):
+    raw = cfg.get("PARKED_ITEMS", DEFAULT_CONF["PARKED_ITEMS"])
+    out = []
+    if raw is None:
+        return out
+    for part in str(raw).split(","):
+        k = part.strip().lower()
+        if k:
+            out.append(k)
+    return out
+
+
+# --------------------------------------------------------------------------- tiny JSON reader (no json import needed on QNX)
+
+
+# --- [omitted hud_mode_auto.py L661-L956 — lenient JSON reader, SAMPLE_TRIP_TEXT, Telemetry class, load_telemetry, make_sample_telemetry] ---
+
+
+# --- [hud_mode_auto.py L957-L1261 — value formatters, ITEM_DEFS / ITEM_ORDER / GAUGE_DEFS / GAUGE_REF / ITEM_UNITS, item_raw_value, format_item, gauge scale helpers, gauge_zone_color / parked_value_color, GEAR_MAP / gear_label / format_gear_display / gear_color, format_rpm] ---
+
+_DEGREE = u"\u00b0"          # unicode on Py2 and Py3 (safe for the atlas key + UTF-8 output)
+
+
+def _fmt_temp(v):
+    return "%d%sC" % (int(round(v)), _DEGREE)
+
+
+def _fmt_pct(v):
+    return "%d%%" % int(round(v))
+
+
+def _fmt_int(v):
+    return "%d" % int(round(v))
+
+
+def _fmt_dec1(v):
+    return "%.1f" % float(v)
+
+
+def _fmt_litre(v):
+    return "%d L" % int(round(v))
+
+
+def _fmt_fuel(v):
+    """v4.5 FUEL value: compact litres, e.g. '51L'."""
+    return "%dL" % int(round(v))
+
+
+def _fmt_soot(v):
+    """v4.5 SOOT value: DPF soot mass in grams, 1 decimal, e.g. '12.4g'."""
+    return "%.1fg" % float(v)
+
+
+def _fmt_km(v):
+    return "%d km" % int(round(v))
+
+
+def _fmt_avg(v):
+    return "%.1f km/L" % float(v)
+
+
+def _fmt_asp(v):
+    return "%.1f km/h" % float(v)
+
+
+# label, field (collapsed path style), formatter, accent colour
+ITEM_DEFS = {
+    # ---- v4.5 PARKED pages (owner final spec 2026-12-29)
+    "oil": ("OIL", "engine.temperature.oil", _fmt_temp, AMBER),             # engine oil temp
+    "cool": ("COOL", "engine.temperature.engine", _fmt_temp, CYAN),         # coolant / engine temp (DDE 461B)
+    "battery": ("BAT", "sensors.battery", _fmt_pct, GREEN),                 # battery SoC %
+    "fuel": ("FUEL", "sensors.fuel.tanklevel", _fmt_fuel, SKY),             # fuel in tank (L, 70 L tank)
+    "avg": ("AVG", "driving.averageConsumption.averageConsumption1", _fmt_avg, CYAN),
+    "soot": ("SOOT", "dpf.soot", _fmt_soot, GREEN),                          # DPF soot mass (DDE 44BE, g)
+    # ---- v4.4 items kept as aliases / optional extras (not on the v4.5 default pages)
+    "engine": ("ENG", "engine.temperature.engine", _fmt_temp, CYAN),        # v4.4 label for COOL
+    "range": ("RNG", "sensors.fuel.range", _fmt_km, SKY),                  # remaining range (km)
+    "tank": ("TNK", "sensors.fuel.tanklevel", _fmt_litre, SKY),             # v4.4 label for FUEL
+    "ext": ("EXT", "sensors.temperatureExterior", _fmt_temp, CYAN_SOFT),    # exterior temp (header)
+    "asp": ("ASP", "driving.averageSpeed.averageSpeed1", _fmt_asp, VIOLET),
+}
+
+ITEM_ORDER = ("oil", "cool", "battery", "fuel", "avg", "soot", "ext",
+              "engine", "range", "tank", "asp")
+
+# v4.1 PARKED gauge scales (user request 2026-12-29: internet-verified limits for F10 520d B47)
+#   key -> (min, max, zone marks in same unit)
+#   engine : coolant 0..120 C   cold <88 (blue; <70 cold) / normal 88..104 green /
+#            105..109 amber / >=110 red            (B47 thermostat 88 C, target ~104 C)
+#   oil    : engine oil 0..130 C cold <90 blue / 90..110 green /
+#            111..119 amber / >=120 red            (B47 normal 90..110 C)
+#   battery: SoC 0..100 %       <30 red / 30..59 amber / 60..100 green
+#   range  : 0..1200 km         <100 red / 100..250 amber / >250 green
+#   tank   : 0..70 L (official F10 520d tank) <10 red / 10..20 amber / >20 green
+#   avg    : 0..25 km/L         <10 amber / 10..25 green, reference mark 16 km/L
+#   cool   : coolant 0..120 C   (v4.5 label for engine)
+#   fuel   : tank 0..70 L       (v4.5 label for tank)
+#   soot   : DPF soot 0..45 g   green <20 / amber 20..38 / red >=38 (v4.5)
+GAUGE_DEFS = {
+    "engine": (0.0, 120.0, (70.0, 88.0, 105.0, 110.0)),
+    "oil": (0.0, 130.0, (70.0, 90.0, 111.0, 120.0)),
+    "battery": (0.0, 100.0, (30.0, 60.0)),
+    "range": (0.0, 1200.0, (100.0, 250.0)),
+    "tank": (0.0, 70.0, (10.0, 20.0)),
+    "avg": (0.0, 25.0, (10.0,)),
+    "asp": (0.0, 100.0, ()),
+    "ext": (-30.0, 50.0, (0.0,)),
+    # ---- v4.5
+    "cool": (0.0, 120.0, (70.0, 88.0, 105.0, 110.0)),          # same scale as engine/coolant
+    "fuel": (0.0, 70.0, (10.0, 20.0)),                         # same scale as tank
+    # DPF soot mass (DDE 44BE = PFltLd_mSot, uint16 x 0.015259 g):
+    #   0..45 g — 45 g = NBTmonitor DPF page "100 %" display reference (not an ECU limit);
+    #   its 45 % (=20.25 g) / 85 % (=38.25 g) edges -> green <20 g, amber 20..38 g, red >=38 g.
+    #   Basis: regen ends ~2.5-5 g; active-regen trigger ~24-30 g on B47 (26.4-30 g owner
+    #   reports); >30-35 g suspect (Carly); 40-45 g hard-limit zone (regen can no longer start).
+    "soot": (0.0, 45.0, (20.0, 38.0)),
+}
+
+# reference marks drawn brighter (avg: 16 km/L real-world F10 520d mixed)
+GAUGE_REF = {"avg": 16.0}
+
+# tiny unit captions shown under the value (items whose unit does not fit in 3 chars)
+ITEM_UNITS = {
+    "range": "km",
+    "avg": "km/L",
+    "asp": "km/h",
+}
+
+
+def sport_value(t, key):
+    """Valid nbt_sport channel value (e.g. coolant 0x461B / oil 0x4517 / rpm 0x5955) or None."""
+    s = getattr(t, "sport", None)
+    if not isinstance(s, dict):
+        return None
+    v = s.get(key)
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def item_raw_value(key, t):
+    """Numeric value of a PARKED item: DDE nbt_sport (coolant/oil/soot) first, then CDS telemetry."""
+    d = ITEM_DEFS.get(key)
+    if d is None:
+        return None
+    v = None
+    if key in ("engine", "cool"):
+        v = sport_value(t, "coolant")
+    elif key == "oil":
+        v = sport_value(t, "oil")
+    elif key == "soot":
+        v = sport_value(t, "soot")          # DDE 44BE (F303 reader) — real-car test pending
+    if v is None:
+        v = t.num(d[1])
+    return v
+
+
+def format_item(key, t):
+    """Return (label, value_text, accent_colour) or None when key is unknown."""
+    d = ITEM_DEFS.get(key)
+    if d is None:
+        return None
+    label, _field, fmt, col = d
+    v = item_raw_value(key, t)
+    if v is None:
+        return (label, "--", col)
+    return (label, fmt(v), col)
+
+
+def gauge_def(key):
+    """Return (min, max, zone_marks) for a PARKED gauge key or None."""
+    return GAUGE_DEFS.get(key)
+
+
+def gauge_fraction(key, v):
+    """Clamped 0..1 position of value v on the key's gauge scale; None -> 0."""
+    d = GAUGE_DEFS.get(key)
+    if d is None or v is None:
+        return 0.0
+    lo, hi = d[0], d[1]
+    if hi <= lo:
+        return 0.0
+    try:
+        fv = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return clamp((fv - lo) / (hi - lo), 0.0, 1.0)
+
+
+def gauge_value_at_fraction(key, frac):
+    """Inverse of gauge_fraction (used for zone tick positions and tests)."""
+    d = GAUGE_DEFS.get(key)
+    if d is None:
+        return 0.0
+    lo, hi = d[0], d[1]
+    return lo + (hi - lo) * clamp(float(frac), 0.0, 1.0)
+
+
+def gauge_zone_color(key, v):
+    """Zone colour (blue/green/amber/red) for the current gauge value. None -> MUTED."""
+    if v is None:
+        return MUTED
+    if key in ("engine", "cool"):   # coolant C  (cold <88 blue, normal 88..104 green, 105..109 amber, >=110 red)
+        if v < 88:
+            return CYAN
+        if v < 105:
+            return GREEN
+        if v < 110:
+            return AMBER
+        return RED
+    if key == "oil":             # oil C      (cold <90 blue, normal 90..110 green, 111..119 amber, >=120 red)
+        if v < 90:
+            return CYAN
+        if v < 111:
+            return GREEN
+        if v < 120:
+            return AMBER
+        return RED
+    if key == "battery":         # SoC %      (red <30, amber 30..59, green 60..100)
+        if v < 30:
+            return RED
+        if v < 60:
+            return AMBER
+        return GREEN
+    if key == "range":           # km         (red <100, amber 100..250, green >250)
+        if v < 100:
+            return RED
+        if v <= 250:
+            return AMBER
+        return GREEN
+    if key in ("tank", "fuel"):  # litres     (red <10, amber 10..20, green >20)
+        if v < 10:
+            return RED
+        if v <= 20:
+            return AMBER
+        return GREEN
+    if key == "avg":             # km/L       (amber <10, green 10..25)
+        if v < 10:
+            return AMBER
+        return GREEN
+    if key == "soot":            # DPF soot g   (green <20, amber 20..38, red >=38 on 0..45 g)
+        if v < 20:
+            return GREEN
+        if v < 38:
+            return AMBER
+        return RED
+    if key == "asp":
+        return VIOLET
+    if key == "ext":
+        return CYAN_SOFT
+    return ICE
+
+
+def parked_value_color(key, v):
+    """Value / lit-gauge colour on the PARKED page (zone colour; None -> MUTED)."""
+    return gauge_zone_color(key, v)
+
+
+# --------------------------------------------------------------------------- gear
+
+GEAR_MAP = {
+    1: "N", 2: "R", 3: "P", 4: "D",
+    5: "D1", 6: "D2", 7: "D3", 8: "D4", 9: "D5", 10: "D6", 11: "D7", 12: "D8",
+}
+
+
+def gear_label(gear_num):
+    if gear_num is None:
+        return "--"
+    try:
+        g = int(gear_num)
+    except (TypeError, ValueError):
+        return "--"
+    if g in GEAR_MAP:
+        return GEAR_MAP[g]
+    if g == 0:
+        return "--"
+    return "G%d" % g            # e.g. 13+ is not mapped yet -> show raw number, never guess
+
+
+def format_gear_display(g):
+    """v4.5 FINAL gear-number-only rule (owner #14076, 2026-12-29).
+
+    Forward gears show ONLY the step digit — NO D/M/S prefix:
+        D1..D8 -> 1..8   M1..M8 -> 1..8   S1..S8 -> 1..8
+    P, R, N stay P / R / N; plain D (no step) stays D; unknown stays as-is.
+    Used by BOTH the HUD DRIVE card and the 6WB cluster.
+    """
+    if g is None:
+        return "--"
+    s = "%s" % (g,)
+    s = s.strip().upper()
+    if len(s) == 2 and s[0] in ("D", "M", "S") and s[1] in "12345678":
+        return s[1]
+    return s
+
+
+def gear_color(g):
+    """v4.3 legacy alias: neon emerald for everything but reverse (crimson) / unknown (muted)."""
+    if not g:
+        return MUTED
+    if g == "R":
+        return RED
+    if g.startswith("--") or g.startswith("?"):
+        return MUTED
+    return GREEN
+
+
+def format_rpm(v):
+    """2450 -> '2,450' (thousands separator, bitmap font has a comma glyph)."""
+    n = int(round(float(v)))
+    if n < 0:
+        n = 0
+    s = "%d" % n
+    out = ""
+    while len(s) > 3:
+        out = "," + s[-3:] + out
+        s = s[:-3]
+    return s + out
+
+
+# --------------------------------------------------------------------------- pixel helpers (v4.3)
+
+
+# --- [omitted hud_mode_auto.py L1262-L1262 — blank] ---
+
+
+# --- [hud_mode_auto.py L1263-L1342 — pixel helpers: image_stats, blend_px, vline, hline, tint, lighten, blit_glow] ---
+
+def image_stats(px):
+    """(opaque-ish count, fully transparent count).  alpha > 0 counts as drawn."""
+    drawn = 0
+    clear = 0
+    for c in px:
+        if (c >> 24) & 0xFF:
+            drawn += 1
+        else:
+            clear += 1
+    return drawn, clear
+
+
+def blend_px(px, idx, color, alpha=255):
+    """Composite `color` (0xAARRGGBB) with extra `alpha` (0..255) over px[idx]."""
+    ca = (color >> 24) & 0xFF
+    sa = (ca * alpha) // 255
+    if sa <= 0:
+        return
+    ATL._over_px(px, idx, sa, (color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF)
+
+
+def vline(px, w, h, x, y0, y1, color, alpha=255):
+    """1 px vertical line [y0, y1) at x, alpha-blended."""
+    x = int(x)
+    if x < 0 or x >= w:
+        return
+    if y0 < 0:
+        y0 = 0
+    if y1 > h:
+        y1 = h
+    for y in range(int(y0), int(y1)):
+        blend_px(px, y * w + x, color, alpha)
+
+
+def hline(px, w, h, x0, x1, y, color, alpha=255):
+    """1 px horizontal line [x0, x1) at y, alpha-blended."""
+    y = int(y)
+    if y < 0 or y >= h:
+        return
+    if x0 < 0:
+        x0 = 0
+    if x1 > w:
+        x1 = w
+    base = y * w
+    for x in range(int(x0), int(x1)):
+        blend_px(px, base + x, color, alpha)
+
+
+def tint(color, num=55, den=100):
+    """Scale RGB by num/den keeping alpha (dim twins for shadows / off states)."""
+    r = (((color >> 16) & 0xFF) * num) // den
+    g = (((color >> 8) & 0xFF) * num) // den
+    b = ((color & 0xFF) * num) // den
+    if r > 255:
+        r = 255
+    if g > 255:
+        g = 255
+    if b > 255:
+        b = 255
+    return (color & 0xFF000000) | (r << 16) | (g << 8) | b
+
+
+def lighten(color, num=50, den=100):
+    """Mix RGB toward white by num/den keeping alpha."""
+    r = (color >> 16) & 0xFF
+    g = (color >> 8) & 0xFF
+    b = color & 0xFF
+    r = r + ((255 - r) * num) // den
+    g = g + ((255 - g) * num) // den
+    b = b + ((255 - b) * num) // den
+    return (color & 0xFF000000) | (r << 16) | (g << 8) | b
+
+
+def blit_glow(px, w, h, name, x, y, color, alpha):
+    """Blit a padded glow sprite whose base origin is (x, y) (uses its own ox/oy)."""
+    m = ATL.entry_meta(name)
+    if m is None:
+        return
+    ATL.blit(px, w, h, name, int(round(x)) + m[3], int(round(y)) + m[4], color, alpha)
+
+
+
+# --- [omitted hud_mode_auto.py L1343-L1481 — NBT colour quantisation + resample_argb (payload size helpers)] ---
+
+
+# --- [hud_mode_auto.py L1482-L1534 — write_preview_png() — host-only ARGB preview compositor onto #1C1F26] ---
+
+def write_preview_png(path, width, height, px, scale=1, background=DRIVE_PREVIEW_BG):
+    """Alpha-composite ARGB px over `background`, nearest upscale x `scale`, save RGB PNG.
+
+    Host/dry-run only (pure stdlib; used instead of nbt_rle32.write_png_scaled so
+    partial-alpha glow sprites blend over the dark windshield background correctly).
+    """
+    scale = int(scale)
+    if scale < 1:
+        scale = 1
+    br = (background >> 16) & 0xFF
+    bg = (background >> 8) & 0xFF
+    bb = background & 0xFF
+    raw = bytearray()
+    for y in range(height):
+        row = bytearray()
+        base = y * width
+        for x in range(width):
+            c = px[base + x]
+            a = (c >> 24) & 0xFF
+            if a == 0:
+                r, g, b = br, bg, bb
+            else:
+                r = (c >> 16) & 0xFF
+                g = (c >> 8) & 0xFF
+                b = c & 0xFF
+                if a < 255:
+                    inv = 255 - a
+                    r = (r * a + br * inv + 127) // 255
+                    g = (g * a + bg * inv + 127) // 255
+                    b = (b * a + bb * inv + 127) // 255
+            chunk = bytes(bytearray((r, g, b)))
+            for _ in range(scale):
+                row.extend(chunk)
+        for _ in range(scale):
+            raw.append(0)
+            raw.extend(row)
+    comp = zlib.compress(bytes(raw), 9)
+
+    def _chunk(tag, payload):
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    out = bytearray(b"\x89PNG\r\n\x1a\n")
+    out.extend(_chunk(b"IHDR", struct.pack(">IIBBBBB", width * scale, height * scale, 8, 2, 0, 0, 0)))
+    out.extend(_chunk(b"IDAT", comp))
+    out.extend(_chunk(b"IEND", b""))
+    f = open(path, "wb")
+    try:
+        f.write(bytes(out))
+    finally:
+        f.close()
+
+
+
+
+# --- [omitted hud_mode_auto.py L1535-L1535 — blank] ---
+
+
+# --- [hud_mode_auto.py L1536-L2577 — ALL PARKED / DRIVE / 6WB RENDERING CODE — draw helpers (_icon_tight, _blit_icon_ink, _blit_at_home, _draw_text_ink, _blit_string_ink, _lerp_hex), drive_zone_color / drive_off_color / drive_glow_color / drive_gear_color, _draw_gear_tag, PARKED sizes + PARKED_SAFE_TOP, parked_number, oil gauge helpers, render_parked_18 / render_parked_2c / render_parked, DRIVE sizes + DRIVE_SEGMENTS, b47_rpm_stage, drive_lit_segments, drive_metrics, render_drive_18 / render_drive_2c / render_drive, cluster_metrics, render_cluster, render_cluster_18_dual_gear, render_cluster_18_dual, cluster_vector_speed] ---
+
+PARKED_PAGE_COUNT = 1          # v4.6: ONE unified PARKED page (0x18 연비 + 0x2C 오일 gauge + 2x2 grid)
+
+
+def parked_pages(cfg):
+    """v4.6 single PAGE: returns (keys, [], show_ext) for API compatibility."""
+    keys = cfg_parked_items(cfg)[:8]
+    return (keys, [], "ext" in keys)
+
+
+def parked_page_keys(cfg, page=1):
+    """v4.6: all PARKED keys live on the single unified page."""
+    keys = cfg_parked_items(cfg)[:8]
+    if not keys:
+        keys = [k for k in ITEM_ORDER if k != "ext"][:6]
+    return keys
+
+
+def parked_once_plan(total_seconds, page_seconds=None, forced_page=None):
+    """v4.6: one unified page held for total_seconds -> [(1, total)]."""
+    try:
+        total = float(total_seconds)
+    except (TypeError, ValueError):
+        total = 0.0
+    if total < 0:
+        total = 0.0
+    return [(1, total)]
+
+
+def _fmt_gauge_num(v):
+    try:
+        fv = float(v)
+    except (TypeError, ValueError):
+        return "--"
+    if abs(fv - round(fv)) < 1e-6:
+        return "%d" % int(round(fv))
+    return "%.1f" % fv
+
+
+def _mix_white(color, pct):
+    """v4.6 lighten toward white with ROUND (same maths as the approved previews)."""
+    r = (color >> 16) & 0xFF
+    g = (color >> 8) & 0xFF
+    b = color & 0xFF
+    r = int(round(r + (255 - r) * pct / 100.0))
+    g = int(round(g + (255 - g) * pct / 100.0))
+    b = int(round(b + (255 - b) * pct / 100.0))
+    if r > 255:
+        r = 255
+    if g > 255:
+        g = 255
+    if b > 255:
+        b = 255
+    return (color & 0xFF000000) | (r << 16) | (g << 8) | b
+
+
+def _rect_fill(px, W, H, x0, y0, x1, y1, color, alpha=255):
+    """Flat opaque rectangle [x0,x1) x [y0,y1) (blended when alpha < 255)."""
+    x0 = max(0, int(x0))
+    y0 = max(0, int(y0))
+    x1 = min(W, int(x1))
+    y1 = min(H, int(y1))
+    if x1 <= x0 or y1 <= y0:
+        return
+    if alpha >= 255:
+        col = int(color) & 0xFFFFFFFF
+        for yy in range(y0, y1):
+            base = yy * W
+            for xx in range(x0, x1):
+                px[base + xx] = col
+    else:
+        for yy in range(y0, y1):
+            base = yy * W
+            for xx in range(x0, x1):
+                blend_px(px, base + xx, color, alpha)
+
+
+_ICON_TIGHT = {}
+
+
+def _icon_tight(name):
+    """(x0, y0, w, h) of the tight non-zero ink bbox inside a mask sprite (cached)."""
+    v = _ICON_TIGHT.get(name)
+    if v is None:
+        e = ATL._load().get(name)
+        if e is None or e[1] <= 0 or e[2] <= 0:
+            return None
+        _kind, w, h, _ox, _oy, _adv, data = e
+        x0 = w
+        y0 = h
+        x1 = -1
+        y1 = -1
+        for j in range(h):
+            row = j * w
+            for i in range(w):
+                if data[row + i]:
+                    if i < x0:
+                        x0 = i
+                    if i > x1:
+                        x1 = i
+                    if j < y0:
+                        y0 = j
+                    if j > y1:
+                        y1 = j
+        if x1 < 0:
+            return None
+        v = (x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+        _ICON_TIGHT[name] = v
+    return v
+
+
+def _blit_icon_ink(px, W, H, name, ink_x, ink_y, color, alpha=255):
+    """Blit a mask icon so its TIGHT ink bbox top-left lands at (ink_x, ink_y)."""
+    t = _icon_tight(name)
+    if t is None:
+        return (0, 0)
+    ATL.blit(px, W, H, name, int(ink_x) - t[0], int(ink_y) - t[1], color, alpha)
+    return (t[2], t[3])
+
+
+def _blit_at_home(px, W, H, name, color=None, alpha=255):
+    """Blit a pre-positioned sprite (ox, oy = its absolute canvas top-left)."""
+    e = ATL.entry_meta(name)
+    if e is None:
+        return
+    ATL.blit(px, W, H, name, e[3], e[4], color, alpha)
+
+
+def _draw_text_ink(px, W, H, text, style, color, ink_x, ink_y, alpha=255, glow=None, glow_alpha=0):
+    """Draw text so its real ink bbox top-left lands exactly on (ink_x, ink_y)."""
+    ink = ATL.text_ink(text, style)
+    if ink is None:
+        return (0, 0)
+    ATL.draw_text(px, W, H, ink_x - ink[0], ink_y - ink[1], text, style, color,
+                  align="left", alpha=alpha, glow=glow, glow_alpha=glow_alpha)
+    return (ink[2] - ink[0], ink[3] - ink[1])
+
+
+def _blit_string_ink(px, W, H, name, ink_x, ink_y, color, alpha=255):
+    """Blit a pre-baked WHOLE-STRING sprite so its ink top-left lands on (ink_x, ink_y)."""
+    e = ATL.entry_meta(name) if name else None
+    if e is None or e[1] <= 0 or e[2] <= 0:
+        return None
+    ATL.blit(px, W, H, name, int(ink_x), int(ink_y), color, alpha)
+    return (e[1], e[2])
+
+
+# --------------------------------------------------------------------------- v4.4 zone colour helpers
+
+def _lerp_hex(a, b, t):
+    """Linear RGB interpolation between two 0xFFRRGGBB colours (t clamped 0..1)."""
+    if t <= 0.0:
+        return a
+    if t >= 1.0:
+        return b
+    ar = (a >> 16) & 0xFF
+    ag = (a >> 8) & 0xFF
+    ab = a & 0xFF
+    br = (b >> 16) & 0xFF
+    bg = (b >> 8) & 0xFF
+    bb = b & 0xFF
+    r = int(round(ar + (br - ar) * t))
+    g = int(round(ag + (bg - ag) * t))
+    bl = int(round(ab + (bb - ab) * t))
+    return 0xFF000000 | (r << 16) | (g << 8) | bl
+
+
+
+
+def drive_zone_color(rpm_point, cfg):
+    """IMG_1057 gradient colour at an rpm point (piecewise, hard zone edges).
+
+    0..amber_from        : ice white -> sky blue  (#FFFFFF -> #38BDF8)
+    amber_from..orange   : yellow-amber -> deep amber (#FFD43B -> #FFA818)
+    orange_from..redline : deep amber -> intense orange (#FFA818 -> #FF6B1A)
+    redline..RPM_MAX     : blazing crimson (#FF1F3A -> #FF3B55)
+    """
+    amber_from = cfg_float(cfg, "RPM_AMBER_FROM", 3000.0)
+    orange_from = cfg_float(cfg, "RPM_ORANGE_FROM", 4000.0)
+    red_from = cfg_float(cfg, "RPM_REDLINE", 5000.0)
+    vmax = cfg_float(cfg, "RPM_MAX", 6000.0)
+    if vmax <= 0:
+        vmax = 6000.0
+    p = float(rpm_point)
+    if p >= red_from:
+        span = vmax - red_from
+        if span <= 0:
+            span = 1.0
+        return _lerp_hex(ZONE_CRIMSON, ZONE_CRIMSON_HI, clamp((p - red_from) / span, 0.0, 1.0))
+    if p >= orange_from:
+        span = red_from - orange_from
+        if span <= 0:
+            span = 1.0
+        return _lerp_hex(ZONE_GOLD, ZONE_ORANGE, clamp((p - orange_from) / span, 0.0, 1.0))
+    if p >= amber_from:
+        span = orange_from - amber_from
+        if span <= 0:
+            span = 1.0
+        return _lerp_hex(ZONE_YELLOW, ZONE_GOLD, clamp((p - amber_from) / span, 0.0, 1.0))
+    if amber_from <= 0:
+        amber_from = 1.0
+    return _lerp_hex(ZONE_ICE, ZONE_SKY, clamp(p / amber_from, 0.0, 1.0))
+
+
+def drive_off_color(rpm_point, cfg):
+    """Inactive (short) segment outline tint: neutral dim, crimson-tinted in the redline zone."""
+    red_from = cfg_float(cfg, "RPM_REDLINE", 5000.0)
+    if rpm_point >= red_from:
+        return DRIVE_OFF_RED
+    return DRIVE_OFF
+
+
+def drive_glow_color(rpm_v, cfg):
+    """Neon glow behind the big RPM digits / gear: amber below redline, crimson at/above it."""
+    red_from = cfg_float(cfg, "RPM_REDLINE", 5000.0)
+    if rpm_v is not None and rpm_v >= red_from:
+        return RPM_GLOW_HIGH
+    return RPM_GLOW_LOW
+
+
+def drive_gear_color(g, rpm_v, cfg):
+    """Gear frame colour: neon emerald, crimson at/above RPM_REDLINE (or reverse gear), muted '--'."""
+    if not g:
+        return MUTED
+    s = str(g).upper()
+    if s.startswith("--") or s.startswith("?"):
+        return MUTED
+    red_from = cfg_float(cfg, "RPM_REDLINE", 5000.0)
+    if rpm_v is not None and rpm_v >= red_from:
+        return GEAR_RED
+    if s.startswith("R"):
+        return GEAR_RED
+    return GEAR_GREEN
+
+
+def gear_badge_color(g):
+    """v4.6 fixed gear colour (no RPM): P/N green, R red, forward digits 1..8 blue, else muted."""
+    return gear_fixed_color(g)
+
+
+def _gear_core(color):
+    if color == GEAR_RED or color == RPM_GLOW_HIGH or color == GEAR_R:
+        return GEAR_RED_CORE
+    if color == GEAR_GREEN or color == GEAR_PN:
+        return GEAR_GREEN_CORE
+    if color == MUTED or color == GEAR_MUTED:
+        return MUTED
+    return _mix_white(color, 86)
+
+
+def _draw_gear_tag(px, W, H, frame, x, y, gear, style, cx, top_y, color, halo=False):
+    """Slanted chamfered gear tag: crisp flat frame outline + core glyphs.
+
+    `halo=True` adds the flat solid 1-step halo twin (big RPM digits / cluster);
+    the HUD DRIVE gear tag keeps the core-only frame to stay inside the 10 KB budget.
+    """
+    if halo:
+        blit_glow(px, W, H, frame + "_g", x, y, color, 112)
+    ATL.blit(px, W, H, frame, x, y, color, 255)
+    ATL.draw_text(px, W, H, cx, top_y, gear if gear else "--", style, _gear_core(color),
+                  align="center", glow=(color if (halo and color != MUTED) else None),
+                  glow_alpha=(144 if (halo and color != MUTED) else 0))
+
+
+# --------------------------------------------------------------------------- v4.6 3-zone PARKED renderer (0x18 286x42 + 0x2C 286x115, alpha=0)
+# Owner-approved PARKED v3 (work_v46_preview/parked_v3_design.py) + the v4.6 DPF red change:
+#   0x18 (286x42): ico_avg + '연비' | giant '16.0' km/L | ///M | wide 16-cell slanted bar
+#   0x2C (286x115): LEFT  circular 오일 open-arc gauge (40..140 C, 300 deg sweep)
+#                         - progressive fill: 12 flat thermal facets up to the current
+#                           temperature, dark slate empty track #2C3440 above it
+#                         - colour-synced centre text (ico_oil + 오일 + numeral halo + °C)
+#                         - emerald 90 C normal tick + crisp white needle
+#                   RIGHT 2x2 crosshair grid: 연료(cyan) 수온(blue) / 배터리(yellow) DPF(RED)
+#   v4.6 change vs the v3 preview: the DPF cell (bottom-right of the 2x2 grid: icon, DPF
+#   label, numeral, 'g' unit, lit bar cells) is RED #FF3B30 (was amber #FFB020) and its
+#   30 g regen-caution tick is crisp WHITE #FFFFFF.
+
+PARKED_W = 286
+PARKED_H = 115
+PARKED_TOP_W = 286
+PARKED_TOP_H = 42
+
+# ---- 0x18 연비 strip geometry (parked_v3_design.build_parked_18)
+P18_ICON_X, P18_ICON_Y = 4, 7
+P18_LABEL_X, P18_LABEL_Y = 20, 7
+P18_NUM_INK_X, P18_NUM_INK_Y = 93, 1
+P18_UNIT_INK_X, P18_UNIT_INK_Y = 159, 14
+P18_LOGO_X, P18_LOGO_Y = 242, 5
+P18_BAR_N = 16                 # 16 slanted cells, full scale 0..25 km/L (GAUGE_DEFS["avg"])
+P18_STALE_X, P18_STALE_Y = 236, 2
+
+# ---- 0x2C 2x2 grid geometry (parked_v3_design GRID_*)
+# ---- v4.9 (AllInOne v1.0.13) REAL-CAR TOP MARGIN --------------------------------------
+# On the F10 HUD the 0x2C layer is drawn starting at about row 30 of the 0x18 top strip
+# (0x18 rows 30..41 and 0x2C rows 0..11 share the same windscreen rows; measured on the
+# real car, IMG_1115 2026-12-31 01:00 KST: the 0x2C labels 연료/수온 sat across the 0x18
+# bottom bar and the oil-gauge arc top was hidden behind it).  The whole PARKED 0x2C
+# design is therefore kept inside rows PARKED_SAFE_TOP (12) .. 114: nothing is drawn in
+# rows 0..11, so the 0x18 strip can never cover or collide with 0x2C content.
+PARKED_CAR_0X2C_ROW = 30       # 0x2C row 0 sits at 0x18 row 30 on the real HUD (12-row overlap)
+PARKED_SAFE_TOP = 12           # 0x2C rows 0..11 are behind the 0x18 strip -> keep empty
+PK2_GRID_COL_X = (125, 208)
+PK2_GRID_ROW_Y = (12, 64)      # v4.9: (2, 61) -> (12, 64); pitch 61 -> 52 rows to fit the safe area
+PK2_CELL_W = 74
+PK2_BAR_W = 72
+PK2_BAR_SKEW = 3
+PK2_BAR_ROWS = 8
+PK2_BAR_N = 6
+PK2_LABEL_INK_Y = 1            # label/icon ink top = y0+1 (icon rows y0..y0+14)
+PK2_NUM_INK_Y = 15             # v4.9: 17 -> 15  numeral ink rows y0+15..y0+33 (19 rows)
+PK2_NUM_ROWS = 19              # g28 ink height (y0+15..y0+33)
+PK2_TICK_TOP = 35              # v4.9: 38 -> 35  ▼ rows y0+35..y0+38
+PK2_BAR_TOP = 40               # v4.9: 44 -> 40  bar ink rows y0+40..y0+47 (g_cell blit y0+39)
+PK2_ICON_GAP = 3
+PK2_DIV_V = (202, 12, 204, 114)     # v4.9: (202,1,204,114) -> x 202..203, rows 12..113 (inside safe area)
+PK2_DIV_H = (122, 61, 285, 63)      # v4.9: (122,57,285,59) -> rows 61..62 cols 122..284
+
+# (cell key, col, row, label, icon, unit, colour, gauge key, tick target, tick colour)
+PK2_CELLS = (
+    ("fuel", 0, 0, u"연료", "ico_fuel", "L", PK_C_FUEL, "fuel", None, None),
+    ("cool", 1, 0, u"수온", "ico_cool", u"°C", PK_C_COOL, "cool", 90.0, PK18_WHITE),
+    ("battery", 0, 1, u"배터리", "ico_bat", "%", PK_C_BAT, "battery", 80.0, PK18_WHITE),
+    ("dpf", 1, 1, "DPF", "ico_dpf", "g", PK_C_DPF, "soot", 30.0, PK18_WHITE),
+)
+PK2_LABEL_STYLE = "kr14"
+PK2_NUM_STYLE = "g28"
+PK2_UNIT_STYLE = "g12"
+
+# gauge text geometry (parked_v3_design.build_gauge)
+G_ICON_X, G_ICON_Y = 36, 36     # v4.9: +3 rows (gauge centre y 59 -> 62, r_out 54 -> 50)
+G_LABEL_X, G_LABEL_Y = 57, 34    # v4.9: 31 -> 34
+G_NUM_INK_Y = 51                 # v4.9: 48 -> 51
+G_UNIT_X, G_UNIT_Y = 53, 80      # v4.9: 77 -> 80
+G_SCALE40_X, G_SCALE40_Y = 29, 108
+G_SCALE140_X, G_SCALE140_Y = 78, 108
+G_TICK_STEP = 10
+G_NORMAL_TEMP = 90.0
+
+
+def parked_number(key, v):
+    """Grid numeral text: '%d' for fuel/cool/battery, '%.1f' for soot (>=100 -> '%d')."""
+    if v is None:
+        return "--"
+    if key in ("soot",):
+        fv = float(v)
+        if fv >= 100.0 or fv <= -100.0:
+            return "%d" % int(round(fv))
+        return "%.1f" % fv
+    return "%d" % int(round(float(v)))
+
+
+def oil_temp_frac(temp):
+    """Clamped 0..1 fill fraction of the oil gauge (40..140 C); None -> 0."""
+    if temp is None:
+        return 0.0
+    try:
+        return clamp((float(temp) - ARC_VMIN) / (ARC_VMAX - ARC_VMIN), 0.0, 1.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def oil_tip_facet(temp):
+    """Index of the thermal facet that holds the fill boundary (0..11)."""
+    t = oil_temp_frac(temp)
+    if t >= 1.0:
+        return ARC_NDIR - 1
+    return min(ARC_NDIR - 1, int(math.floor(t * ARC_NDIR)))
+
+
+def oil_tip_color(temp):
+    """EXACT colour of the arc facet at the current fill tip (drives the centre text)."""
+    return ARC_BAND_COLORS[oil_tip_facet(temp)]
+
+
+def oil_needle_temp(temp):
+    """Integer 40..140 C for the pre-baked needle sprite (None -> 40)."""
+    if temp is None:
+        return 40
+    v = int(round(float(temp)))
+    if v < 40:
+        v = 40
+    if v > 140:
+        v = 140
+    return v
+
+
+def _parked_avg(t):
+    return item_raw_value("avg", t)
+
+
+def _parked_oil(t):
+    return item_raw_value("oil", t)
+
+
+def _parked_grid_values(t):
+    return {
+        "fuel": item_raw_value("fuel", t),
+        "cool": item_raw_value("cool", t),
+        "battery": item_raw_value("battery", t),
+        "soot": item_raw_value("soot", t),
+    }
+
+
+def render_parked_18(t, cfg, width=PARKED_TOP_W, height=PARKED_TOP_H):
+    """v4.6 PARKED top zone 0x18 (286x42, alpha=0): 연비 16.0 km/L + ///M + 16-cell bar."""
+    W, H = PARKED_TOP_W, PARKED_TOP_H
+    px = [CLEAR] * (W * H)
+    avg = _parked_avg(t)
+    has = avg is not None
+
+    # 1) emerald label: ico_avg (tight 13x13) + '연비'
+    _blit_icon_ink(px, W, H, "ico_avg", P18_ICON_X, P18_ICON_Y, PK_C_AVG)
+    _draw_text_ink(px, W, H, u"연비", "kr15", PK_C_AVG, P18_LABEL_X, P18_LABEL_Y)
+
+    # 2) giant '16.0' (white core + emerald halo ring) + 'km/L'
+    num_txt = ("%.1f" % float(avg)) if has else "--"
+    _draw_text_ink(px, W, H, num_txt, "p34", PK_NUM_CORE if has else MUTED,
+                   P18_NUM_INK_X, P18_NUM_INK_Y,
+                   glow=(PK_C_AVG if has else None), glow_alpha=(255 if has else 0))
+    _draw_text_ink(px, W, H, "km/L", "p15", PK_C_AVG if has else MUTED,
+                   P18_UNIT_INK_X, P18_UNIT_INK_Y)
+
+    # 3) authentic ///M logo (tight 40x15)
+    ATL.blit(px, W, H, "m_logo_t", P18_LOGO_X, P18_LOGO_Y)
+
+    # 4) wide slanted 16-cell bar (0..25 km/L) -> 16.0 km/L = 10 / 16 lit
+    lit = int(gauge_fraction("avg", avg) * P18_BAR_N + 0.5) if has else 0
+    for i in range(P18_BAR_N):
+        _blit_at_home(px, W, H, "p18_c%d" % i, PK_C_AVG if i < lit else PK_DIM_CELL)
+
+    # stale marker (only while telemetry is old)
+    if t.is_stale(cfg):
+        ATL.draw_text(px, W, H, P18_STALE_X, P18_STALE_Y, "STALE", "xs", ORANGE, align="right")
+
+    return resample_argb(quantize_px(px), W, H, int(width), int(height))
+
+
+def _draw_gauge_numeral(px, W, H, num_str, ink_y, cx, tip_color):
+    """Gauge numeral: pre-baked WHOLE-STRING sprite (pixel-identical to the approved
+    preview: 'gn40'..'gn140' + '--', halo twin '...h') with a per-glyph fallback."""
+    nm = "gn" + num_str
+    e = ATL.entry_meta(nm)
+    if e is not None and e[1] > 0:
+        nw = e[1]
+        num_x = int(math.floor(cx - nw / 2.0 + 0.5))
+        pen_x = num_x - e[3]
+        cap_y = ink_y - e[4]
+        he = ATL.entry_meta(nm + "h")
+        if he is not None and he[1] > 0:
+            ATL.blit(px, W, H, nm + "h", pen_x + he[3], cap_y + he[4], tip_color, 255)
+        ATL.blit(px, W, H, nm, pen_x + e[3], cap_y + e[4], PK_NUM_CORE, 255)
+        return
+    ink = ATL.text_ink(num_str, "g36")
+    if ink is not None:
+        nw = ink[2] - ink[0]
+        num_x = int(math.floor(cx - nw / 2.0 + 0.5))
+        _draw_text_ink(px, W, H, num_str, "g36", PK_NUM_CORE, num_x, ink_y,
+                       glow=tip_color, glow_alpha=255)
+
+
+def _draw_oil_gauge(px, W, H, temp):
+    """Left circular 오일 gauge: progressive fill arc + ticks + needle + colour-synced text."""
+    has = temp is not None
+    tval = float(temp) if has else ARC_VMIN
+    frac = oil_temp_frac(tval)
+    fill_q = frac * ARC_SWEEP_DEG * 100.0
+
+    # 1) arc band: thermal facet colour while rel <= fill angle, else the dark empty track
+    band = ARC_BAND_COLORS
+    for (x, y, rq) in GAUGE.arc_pixels():
+        if rq <= fill_q:
+            fac = int((rq * ARC_NDIR) // 30000)
+            if fac >= ARC_NDIR:
+                fac = ARC_NDIR - 1
+            px[y * W + x] = band[fac]
+        else:
+            px[y * W + x] = PK_TRACK
+
+    # 2) ticks every 10 C (40..140); 90 C = emerald normal tick
+    for k in range(11):
+        tt = int(ARC_VMIN + G_TICK_STEP * k)
+        if abs(tt - G_NORMAL_TEMP) < 1e-6:
+            col = PK_C_NORMAL
+        elif k % 2 == 0:
+            col = PK_ICE
+        else:
+            col = PK_TICK_MINOR
+        _blit_at_home(px, W, H, "g_tick_%d" % tt, col)
+
+    # 3) crisp white needle at the current temperature (outer arc band)
+    _blit_at_home(px, W, H, "g_needle_%d" % oil_needle_temp(tval), PK18_WHITE)
+
+    # 4) scale endpoint labels 40 / 140
+    if _blit_string_ink(px, W, H, "gs_40", G_SCALE40_X, G_SCALE40_Y, PK_SCALE_LABEL) is None:
+        _draw_text_ink(px, W, H, "40", "g9", PK_SCALE_LABEL, G_SCALE40_X, G_SCALE40_Y)
+    if _blit_string_ink(px, W, H, "gs_140", G_SCALE140_X, G_SCALE140_Y, PK_SCALE_LABEL) is None:
+        _draw_text_ink(px, W, H, "140", "g9", PK_SCALE_LABEL, G_SCALE140_X, G_SCALE140_Y)
+
+    # 5) dead-centred text rows, colour-synced to the EXACT arc-tip facet colour
+    tip = oil_tip_color(tval)
+    _blit_icon_ink(px, W, H, "ico_oil", G_ICON_X, G_ICON_Y, tip)
+    if _blit_string_ink(px, W, H, "gs_oil", G_LABEL_X, G_LABEL_Y, tip) is None:
+        _draw_text_ink(px, W, H, u"오일", "kr15", tip, G_LABEL_X, G_LABEL_Y)
+
+    num_str = ("%d" % int(round(tval))) if has else "--"
+    _draw_gauge_numeral(px, W, H, num_str, G_NUM_INK_Y, ARC_CX, tip)
+    if _blit_string_ink(px, W, H, "gs_degc13", G_UNIT_X, G_UNIT_Y, tip) is None:
+        _draw_text_ink(px, W, H, u"°C", "g13", tip, G_UNIT_X, G_UNIT_Y)
+
+
+def _draw_grid_cell(px, W, H, spec, val):
+    """One 2x2 grid cell: icon + label / numeral + unit / 6-cell slanted bar + target tick."""
+    key, col_i, row_i, label, icon, unit, color, gkey, tick_target, tick_color = spec
+    x0 = PK2_GRID_COL_X[col_i]
+    y0 = PK2_GRID_ROW_Y[row_i]
+    has = val is not None
+
+    # 1) icon (tight ink) centred on the label band + Korean label
+    it = _icon_tight(icon)
+    iw = it[2] if it is not None else 0
+    ih = it[3] if it is not None else 12
+    ico_top = y0 + int(math.floor(7.0 - ih / 2.0 + 0.5))
+    _blit_icon_ink(px, W, H, icon, x0, ico_top, color if has else MUTED)
+    tx = x0 + iw + PK2_ICON_GAP
+    lname = {"fuel": "gl_fuel", "cool": "gl_cool", "battery": "gl_battery",
+             "dpf": "gl_dpf"}.get(key)
+    le = ATL.entry_meta(lname) if lname else None
+    if le is not None and le[1] > 0 and le[2] > 0:
+        lh = le[2]
+        ly = y0 + PK2_LABEL_INK_Y + (((12 - lh) // 2) if lh < 12 else 0)
+        ATL.blit(px, W, H, lname, tx, ly, color if has else MUTED, 255)
+    else:
+        lk = ATL.text_ink(label, PK2_LABEL_STYLE)
+        lh = (lk[3] - lk[1]) if lk is not None else 12
+        ly = y0 + PK2_LABEL_INK_Y
+        if lh < 12:
+            ly += (12 - lh) // 2
+        _draw_text_ink(px, W, H, label, PK2_LABEL_STYLE, color if has else MUTED, tx, ly)
+
+    # 2) big numeral (g28, ink left x0, ink top y0+17, 19 rows) + unit right aligned (ink)
+    num_key = "soot" if key == "dpf" else key
+    num_name = None
+    if has:
+        fv = float(val)
+        if key in ("fuel", "cool", "battery"):
+            iv = int(round(fv))
+            lim = {"fuel": 70, "cool": 120, "battery": 100}[key]
+            if 0 <= iv <= lim:
+                num_name = {"fuel": "gnf%d", "cool": "gnc%d", "battery": "gnb%d"}[key] % iv
+        else:
+            if -0.04 <= fv <= 45.04:
+                q = int(round(fv * 10.0))
+                if q < 0:
+                    q = 0
+                if q > 450:
+                    q = 450
+                num_name = "gns%d" % q
+    ne = ATL.entry_meta(num_name) if num_name else None
+    if ne is not None and ne[1] > 0 and ne[2] > 0:
+        ATL.blit(px, W, H, num_name, x0, y0 + PK2_NUM_INK_Y, color if has else MUTED, 255)
+    else:
+        _draw_text_ink(px, W, H, parked_number(num_key, val), PK2_NUM_STYLE,
+                       color if has else MUTED, x0, y0 + PK2_NUM_INK_Y)
+    uname = {"L": "gu_L", u"°C": "gu_degC", "%": "gu_pct", "g": "gu_g"}.get(unit)
+    ue = ATL.entry_meta(uname) if uname else None
+    if ue is not None and ue[1] > 0 and ue[2] > 0:
+        uw, uh = ue[1], ue[2]
+        unit_x = x0 + PK2_CELL_W - uw            # right edge = content right (x0+73)
+        unit_y = y0 + PK2_NUM_INK_Y + PK2_NUM_ROWS - uh   # bottom aligned with numeral ink
+        ATL.blit(px, W, H, uname, unit_x, unit_y, color if has else MUTED, 255)
+    else:
+        uk = ATL.text_ink(unit, PK2_UNIT_STYLE)
+        uw = (uk[2] - uk[0]) if uk is not None else 0
+        uh = (uk[3] - uk[1]) if uk is not None else 8
+        unit_x = x0 + PK2_CELL_W - uw
+        unit_y = y0 + PK2_NUM_INK_Y + PK2_NUM_ROWS - uh
+        _draw_text_ink(px, W, H, unit, PK2_UNIT_STYLE, color if has else MUTED, unit_x, unit_y)
+
+    # 3) slanted 6-cell bar (72 px, skew 3): lit cells coloured, the rest dark neutral
+    lit = int(gauge_fraction(gkey, val) * PK2_BAR_N + 0.5) if has else 0
+    if lit < 0:
+        lit = 0
+    if lit > PK2_BAR_N:
+        lit = PK2_BAR_N
+    for i in range(PK2_BAR_N):
+        cc = color if i < lit else PK_DIM_CELL
+        ATL.blit(px, W, H, "g_cell", x0 + i * 12, y0 + PK2_BAR_TOP - 1, cc, 255)
+
+    # 4) target tick (▼) sitting on the bar top edge (rows y0+38..y0+41), WHITE
+    if tick_target is not None and tick_color is not None:
+        g = GAUGE_DEFS.get(gkey)
+        if g is not None and g[1] > g[0]:
+            frac_t = clamp((float(tick_target) - g[0]) / (g[1] - g[0]), 0.0, 1.0)
+            tx_tick = int(math.floor(x0 + PK2_BAR_SKEW + frac_t * (PK2_BAR_W - PK2_BAR_SKEW) + 1e-9))
+            ATL.blit(px, W, H, "g_tick", tx_tick - 3, y0 + PK2_TICK_TOP, tick_color, 255)
+
+
+def render_parked_2c(t, cfg, width=PARKED_W, height=PARKED_H):
+    """v4.6 PARKED main zone 0x2C (286x115, alpha=0): oil gauge + 2x2 grid (DPF RED)."""
+    W, H = PARKED_W, PARKED_H
+    px = [CLEAR] * (W * H)
+
+    # crosshair dividers
+    _rect_fill(px, W, H, PK2_DIV_V[0], PK2_DIV_V[1], PK2_DIV_V[2], PK2_DIV_V[3], PK_DIVIDER)
+    _rect_fill(px, W, H, PK2_DIV_H[0], PK2_DIV_H[1], PK2_DIV_H[2], PK2_DIV_H[3], PK_DIVIDER)
+
+    # left circular oil gauge
+    _draw_oil_gauge(px, W, H, _parked_oil(t))
+
+    # right 2x2 grid
+    vals = _parked_grid_values(t)
+    for spec in PK2_CELLS:
+        _draw_grid_cell(px, W, H, spec, vals.get(spec[7]))
+
+    return resample_argb(quantize_px(px), W, H, int(width), int(height))
+
+
+def render_parked(t, cfg, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT, page=1):
+    """v4.6 PARKED main zone 0x2C (286x115) - single unified page (page kept for compat)."""
+    return render_parked_2c(t, cfg, width, height)
+
+
+# --------------------------------------------------------------------------- v4.6 3-zone DRIVE renderer (0x18 286x42 + 0x2C 286x115)
+# Approved 3-zone DRIVE (work_v46_preview/drive_design.py):
+#   0x18 (286x42): B47 daily-driving 5-stage RPM colour curve tinting the numeral halo/core,
+#                  the RPM label and underline ONLY
+#                  (<1100 Ice #7DD3FC, 1100-1599 Sky #38BDF8, 1600-1999 Emerald #22E568,
+#                   2000-2599 Amber #FF9F1C, >=2600 Crimson #FF3B30)
+#                  + right-side chamfered gear badge + border with FIXED gear colours
+#                  (P/N Green #22E568, R Red #FF3B30, forward digits 1..8 Blue #2B9BFF)
+#   0x2C (286x115): GIANT flat_tall horizontal tachometer - lit bars 50 px vs unlit 8 px,
+#                   flat 1..6 ruler, 500 rpm ticks, ///M logo, 20 x 300 rpm segments,
+#                   flat lit top rail + 45-degree diagonal step-down.
+
+DRIVE_W = 286
+DRIVE_H = 115
+DRIVE_TOP_W = 286
+DRIVE_TOP_H = 42
+
+# ---- 0x18 geometry (drive_design.render_drive_18)
+DRV18_RPM_CX = 112
+DRV18_NUM_CAP_Y = 2
+DRV18_LABEL_CAP_Y = 31
+DRV18_UNDER_Y0, DRV18_UNDER_Y1 = 35, 37
+DRV18_UNDER_DX0, DRV18_UNDER_DX1 = 22, 58
+DRV18_FRAME_X, DRV18_FRAME_Y = 226, 5
+DRV18_GEAR_CX = 258.5
+DRV18_GEAR_CAP_Y = 12
+
+# ---- 0x2C tachometer geometry (drive_design.render_drive_2c)
+DRV_X0 = 5                       # first bar left edge base (5 + round(...))
+DRV_X1 = 277                     # 6,000 rpm mark
+DRV_SPAN = DRV_X1 - DRV_X0       # 272
+DRIVE_SEGMENTS = 20              # 20 x 300 rpm across 0..6,000 rpm
+DRV_STEP = DRV_SPAN / float(DRIVE_SEGMENTS)   # 13.6
+DRV_BAR_W = 8
+DRV_BAR_BOT = 108                # flat baseline (exclusive; last row 107)
+DRV_LIT_H = 50                   # lit bar height (rows 58..107)
+DRV_LIT_TOP = DRV_BAR_BOT - DRV_LIT_H         # 58
+DRV_UNLIT_H = 8                  # unlit base block (rows 100..107)
+DRV_UNLIT_TOP = DRV_BAR_BOT - DRV_UNLIT_H     # 100
+DRV_LIT_RAIL_Y = DRV_LIT_TOP - 2              # 56 (rows 56..57)
+DRV_UNLIT_RAIL_Y = DRV_UNLIT_TOP - 2          # 98 (rows 98..99)
+DRV_DIAG_DROP = DRV_UNLIT_RAIL_Y - DRV_LIT_RAIL_Y   # 42
+DRV_RULER_CAP_Y = 5
+DRV_RULER_STYLE = "d27"
+DRV_RULER_SUB = 12               # ticks every 500 rpm
+DRV_TICK_MAJOR_Y0, DRV_TICK_MAJOR_Y1 = 44, 54
+DRV_TICK_MINOR_Y0, DRV_TICK_MINOR_Y1 = 49, 54
+DRV_LOGO_X, DRV_LOGO_Y = 5, 7
+
+# B47 daily-driving 5-stage RPM colour curve: (lo, hi, colour)
+B47_RPM_STAGES = (
+    (0.0, 1100.0, ST_IDLE),
+    (1100.0, 1600.0, ST_SKY),
+    (1600.0, 2000.0, ST_GREEN),
+    (2000.0, 2600.0, ST_AMBER),
+    (2600.0, None, ST_RED),
+)
+
+
+def b47_rpm_stage(rpm_v):
+    """Return (stage_index, accent_colour) for the 5-stage B47 RPM curve; None -> (None, None)."""
+    if rpm_v is None:
+        return (None, None)
+    try:
+        rv = float(rpm_v)
+    except (TypeError, ValueError):
+        return (None, None)
+    for i, (lo, hi, col) in enumerate(B47_RPM_STAGES):
+        if rv >= lo and (hi is None or rv < hi):
+            return (i, col)
+    return (None, None)
+
+
+def gear_fixed_color(g):
+    """v4.6 FIXED gear colour (never follows the RPM colour): P/N green, R red, 1..8 blue."""
+    if not g:
+        return GEAR_MUTED
+    s = ("%s" % (g,)).strip().upper()
+    if s.startswith("--") or s.startswith("?"):
+        return GEAR_MUTED
+    if s in ("P", "N"):
+        return GEAR_PN
+    if s == "R":
+        return GEAR_R
+    if s.isdigit() and 1 <= int(s) <= 8:
+        return GEAR_FWD
+    return GEAR_MUTED
+
+
+def drive_lit_segments(rpm, vmax, nseg=DRIVE_SEGMENTS):
+    """Segments lit on the 0..vmax scale: segment i is lit when its START rpm < rpm. None -> 0."""
+    if rpm is None:
+        return 0
+    try:
+        rv = float(rpm)
+        vm = float(vmax)
+    except (TypeError, ValueError):
+        return 0
+    if vm <= 0:
+        return 0
+    step = vm / float(nseg)
+    lit = 0
+    for i in range(nseg):
+        if i * step < rv:
+            lit += 1
+        else:
+            break
+    if lit > nseg:
+        lit = nseg
+    return lit
+
+
+def drive_metrics(t, cfg, demo_rpm=None, demo_gear=None):
+    """dict(gear=text, rpm=(value, source) or None, demo=bool, demo_gear=bool).
+
+    v4.6: NO speed / km-h on the HUD DRIVE widget.  Gear + RPM only.
+    """
+    rpm = None
+    demo = False
+    if demo_rpm is not None:
+        rpm = (float(demo_rpm), "demo")
+        demo = True
+    else:
+        sv = sport_value(t, "rpm")
+        if sv is not None:
+            rpm = (sv, "nbt_sport:5955")
+        else:
+            found = t.find_rpm()
+            if found is not None:
+                rpm = (found[0], found[1])
+    if demo_gear is not None:
+        gear = format_gear_display(str(demo_gear))
+        demo = True
+    else:
+        gear = format_gear_display(gear_label(t.gear_num()))
+    return {
+        "gear": gear,
+        "rpm": rpm,
+        "demo": demo,
+        "demo_gear": demo_gear is not None,
+    }
+
+
+def _drive_values(t, cfg, demo_rpm=None, demo_gear=None):
+    m = drive_metrics(t, cfg, demo_rpm, demo_gear)
+    rpm = m["rpm"]
+    return m, (None if rpm is None else rpm[0])
+
+
+def render_drive_18(t, cfg, width=DRIVE_TOP_W, height=DRIVE_TOP_H, demo_rpm=None, demo_gear=None):
+    """v4.6 DRIVE top zone 0x18 (286x42, alpha=0): 5-stage RPM numeral + fixed-colour gear badge."""
+    W, H = DRIVE_TOP_W, DRIVE_TOP_H
+    px = [CLEAR] * (W * H)
+    m, rpm_v = _drive_values(t, cfg, demo_rpm, demo_gear)
+    gt = m["gear"]
+    _idx, accent = b47_rpm_stage(rpm_v)
+    has = accent is not None
+    if has:
+        core = _mix_white(accent, 45)
+        label_col = _mix_white(accent, 55)
+    else:
+        accent = MUTED
+        core = MUTED
+        label_col = MUTED
+
+    # big italic RPM numeral + 5-stage halo ring
+    if has:
+        ATL.draw_text(px, W, H, DRV18_RPM_CX, DRV18_NUM_CAP_Y, format_rpm(rpm_v), "d35",
+                      core, align="center", glow=accent, glow_alpha=255)
+    else:
+        ATL.draw_text(px, W, H, DRV18_RPM_CX, DRV18_NUM_CAP_Y, "--", "d35", MUTED, align="center")
+    # RPM label on the underline
+    ATL.draw_text(px, W, H, DRV18_RPM_CX, DRV18_LABEL_CAP_Y, "RPM", "d10", label_col, align="center")
+    # subtle underline: two flat strokes flanking the RPM label
+    _rect_fill(px, W, H, DRV18_RPM_CX - DRV18_UNDER_DX1, DRV18_UNDER_Y0,
+               DRV18_RPM_CX - DRV18_UNDER_DX0, DRV18_UNDER_Y1, accent)
+    _rect_fill(px, W, H, DRV18_RPM_CX + DRV18_UNDER_DX0, DRV18_UNDER_Y0,
+               DRV18_RPM_CX + DRV18_UNDER_DX1, DRV18_UNDER_Y1, accent)
+
+    # right-side chamfered gear badge: frame + glyph keep the FIXED gear colour
+    gcol = gear_fixed_color(gt)
+    ATL.blit(px, W, H, "frame_gear", DRV18_FRAME_X, DRV18_FRAME_Y, gcol, 255)
+    ATL.draw_text(px, W, H, DRV18_GEAR_CX, DRV18_GEAR_CAP_Y, gt, "d26", gcol, align="center")
+
+    # [ DEMO ] corner-bracket badge (demo data only) - free left slot of 0x18
+    if m["demo"]:
+        bx, by = 8, 4
+        ATL.blit(px, W, H, "frame_demo", bx, by, DEMO_LINE, 255)
+        ATL.draw_text(px, W, H, bx + 21.0, by + (18 - 7) / 2.0, "DEMO", "xs", DEMO_CORE,
+                      align="center")
+
+    return resample_argb(quantize_px(px), W, H, int(width), int(height))
+
+
+def render_drive_2c(t, cfg, width=DRIVE_W, height=DRIVE_H, demo_rpm=None, demo_gear=None):
+    """v4.6 DRIVE main zone 0x2C (286x115, alpha=0): giant 50px flat_tall tachometer + ///M + 1..6."""
+    W, H = DRIVE_W, DRIVE_H
+    px = [CLEAR] * (W * H)
+    _m, rpm_v = _drive_values(t, cfg, demo_rpm, demo_gear)
+    vmax = cfg_float(cfg, "RPM_MAX", 6000.0)
+    if vmax <= 0:
+        vmax = 6000.0
+    red_from = cfg_float(cfg, "RPM_REDLINE", 5000.0)
+    lit = drive_lit_segments(rpm_v, vmax, DRIVE_SEGMENTS)
+    step_rpm = vmax / float(DRIVE_SEGMENTS)
+
+    # ---- authentic ///M logo (top-left, above the bars)
+    ATL.blit(px, W, H, "m_logo_pk", DRV_LOGO_X, DRV_LOGO_Y)
+
+    # ---- ruler numbers 1..6 (centred on the 1,000 rpm marks)
+    for k in range(1, 7):
+        mx = DRV_X0 + int(round(DRV_SPAN * k / 6.0))
+        col = MARK_LIT if (rpm_v is not None and rpm_v >= k * 1000.0) else MARK_DIM
+        ATL.draw_text(px, W, H, mx, DRV_RULER_CAP_Y, "%d" % k, DRV_RULER_STYLE, col,
+                      align="center")
+
+    # ---- ruler ticks every 500 rpm (long on 1,000 rpm marks)
+    for j in range(1, DRV_RULER_SUB + 1):
+        tx = DRV_X0 + int(round(DRV_SPAN * j / float(DRV_RULER_SUB)))
+        if j % 2 == 0:
+            _rect_fill(px, W, H, tx - 1, DRV_TICK_MAJOR_Y0, tx + 2, DRV_TICK_MAJOR_Y1,
+                       RULER_TICK_MAJOR)
+        else:
+            _rect_fill(px, W, H, tx - 1, DRV_TICK_MINOR_Y0, tx + 1, DRV_TICK_MINOR_Y1,
+                       RULER_TICK)
+
+    # ---- giant flat_tall bars: lit 50 px vs unlit 8 px base block
+    for i in range(DRIVE_SEGMENTS):
+        xa = DRV_X0 + int(round(i * DRV_STEP + (DRV_STEP - DRV_BAR_W) * 0.5))
+        mid = (i + 0.5) * step_rpm
+        if i < lit:
+            _rect_fill(px, W, H, xa, DRV_LIT_TOP, xa + DRV_BAR_W, DRV_BAR_BOT,
+                       drive_zone_color(mid, cfg))
+        else:
+            if mid >= red_from:
+                edge, fill = DRIVE_OFF_RED, DRIVE_OFF_FILL_RED
+            else:
+                edge, fill = DRIVE_OFF, DRIVE_OFF_FILL
+            _rect_fill(px, W, H, xa, DRV_UNLIT_TOP, xa + DRV_BAR_W, DRV_UNLIT_TOP + 1, edge)
+            _rect_fill(px, W, H, xa, DRV_UNLIT_TOP + 1, xa + DRV_BAR_W, DRV_BAR_BOT, fill)
+
+    # ---- lit top rail (2 px) across the lit span, 45-degree diagonal step-down, dim unlit rail
+    edge_x = DRV_X0 + int(round(lit * DRV_STEP))
+    if lit > 0:
+        for i in range(lit):
+            bx0 = DRV_X0 + int(round(i * DRV_STEP))
+            bx1 = DRV_X0 + int(round((i + 1) * DRV_STEP))
+            band_rpm = int(round(((i + 0.5) * step_rpm) / 500.0)) * 500.0
+            rc = _mix_white(drive_zone_color(band_rpm, cfg), 55)
+            _rect_fill(px, W, H, bx0, DRV_LIT_RAIL_Y, bx1, DRV_LIT_RAIL_Y + 2, rc)
+    if lit < DRIVE_SEGMENTS:
+        sx0 = edge_x if lit > 0 else DRV_X0
+        _rect_fill(px, W, H, sx0, DRV_UNLIT_RAIL_Y, DRV_X1 + 1, DRV_UNLIT_RAIL_Y + 2, RAIL_DIM)
+        if lit > 0:
+            band_e = int(round((lit * step_rpm) / 500.0)) * 500.0
+            ec = _mix_white(drive_zone_color(band_e, cfg), 55)
+            for tt in range(0, DRV_DIAG_DROP + 1):
+                yy = DRV_LIT_RAIL_Y + tt
+                _rect_fill(px, W, H, edge_x + tt, yy, edge_x + tt + 2, yy + 1, ec)
+
+    return resample_argb(quantize_px(px), W, H, int(width), int(height))
+
+
+def render_drive(t, cfg, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT, demo_rpm=None, demo_gear=None):
+    """v4.6 DRIVE main zone 0x2C (286x115) - kept signature for compatibility."""
+    return render_drive_2c(t, cfg, width, height, demo_rpm=demo_rpm, demo_gear=demo_gear)
+
+
+# --------------------------------------------------------------------------- v4.4 6WB cluster renderer (305x44)
+
+CLUSTER_W = 305
+CLUSTER_H = 44
+
+
+def cluster_metrics(t, cfg, demo_gear=None, demo_speed=None):
+    """6WB cluster values. v4.5 FINAL: forward gears show ONLY the digit (D4->4, M3->3, S2->2)."""
+    gt = format_gear_display(demo_gear) if demo_gear is not None else format_gear_display(gear_label(t.gear_num()))
+    sp = demo_speed if demo_speed is not None else t.num("driving.speedActual")
+    return {"gear": gt, "speed": sp}
+
+
+def render_cluster(t, cfg, width=CLUSTER_WIDTH, height=CLUSTER_HEIGHT, demo_gear=None, demo_speed=None):
+    """v4.4 6WB cluster 0101 82/00 (0x18/0x19, 305x44): FLAT dark glass panel + ///M gear & speed.
+
+    ONLY gear + speed: ///M logo, slanted chamfered neon gear tag, slanted divider,
+    huge crisp italic white speed digits (3-digit safe) + ice-cyan italic km/h.
+    Every pixel is flat -> <= 5 KB RLE32 even at 188 km/h.
+    """
+    W, H = CLUSTER_W, CLUSTER_H
+    px = [CLEAR] * (W * H)
+    m = cluster_metrics(t, cfg, demo_gear, demo_speed)
+    gt = m["gear"]
+    speed = m["speed"]
+
+    # dark-glass panel + 1 px hairline edge (flat opaque fills)
+    ATL.blit(px, W, H, "panel_cl", 2, 2, CLUSTER_BG, 255)
+    ATL.blit(px, W, H, "panel_cl_edge", 2, 2, CLUSTER_EDGE, 255)
+
+    # ///M tricolor logo
+    ATL.blit(px, W, H, "m_logo_cl", 10, 11)
+
+    # slanted chamfered gear tag (60x36 at 76,4)
+    gx, gy = 76, 4
+    gcol = gear_badge_color(gt)
+    _draw_gear_tag(px, W, H, "frame_gear_cl", gx, gy, gt, "lg",
+                   gx + 12.5 + (60 - 12.5 - 3) / 2.0, gy + (36 - 15) // 2, gcol)
+
+    # slanted divider
+    ATL.blit(px, W, H, "div_slant", 146, 8, CLUSTER_DIV, 240)
+
+    # ice-cyan italic km/h (baseline aligned with the big digits)
+    unit = "km/h"
+    uw = ATL.text_width(unit, "sm")
+    ux = 294
+    ATL.draw_text(px, W, H, ux, 27, unit, "sm", CLUSTER_KMH, align="right")
+
+    # huge italic white speed digits with flat halo
+    dx = ux - uw - 6
+    if speed is None:
+        ATL.draw_text(px, W, H, dx, 6, "--", "cs", MUTED, align="right")
+    else:
+        ATL.draw_text(px, W, H, dx, 6, "%d" % int(round(speed)), "cs", CLUSTER_SPEED_CORE,
+                      align="right")
+
+    return resample_argb(quantize_px(px), W, H, int(width), int(height))
+
+
+# --------------------------------------------------------------------------- v4.7 6WB Dual-Zone cluster
+
+def _cluster_vec_cfg(cfg):
+    """v4.7: (enabled, vec_a, vec_b, white_idx, refresh_s) of the 6WB vector speed plane."""
+    enabled = (cfg.get("CLUSTER_VEC_ENABLE", "1") or "1").strip().lower() not in ("0", "off", "false", "no")
+    try:
+        va = cfg_hex(cfg, "CLUSTER_VEC_A", CLUSTER_VEC_A)
+    except Exception:
+        va = CLUSTER_VEC_A
+    try:
+        vb = cfg_hex(cfg, "CLUSTER_VEC_B", CLUSTER_VEC_B)
+    except Exception:
+        vb = CLUSTER_VEC_B
+    try:
+        wi = cfg_hex(cfg, "CLUSTER_WHITE_IDX", CLUSTER_WHITE_IDX)
+    except Exception:
+        wi = CLUSTER_WHITE_IDX
+    if wi < 0 or wi > M6V.MAX_COLOR_IDX:
+        wi = CLUSTER_WHITE_IDX
+    ref = cfg_float(cfg, "CLUSTER_VEC_REFRESH_MS", CLUSTER_VEC_REFRESH_MS) / 1000.0
+    if ref < 0.1:
+        ref = 0.1
+    return (enabled, va, vb, wi, ref)
+
+
+def _gear_frame_ink_box():
+    """frame_gear_cl ink columns (l, r, w) from the v4.6 atlas mask (preview-identical)."""
+    e = ATL._load()["frame_gear_cl"]
+    fw, fh, fdata = e[1], e[2], e[6]
+    ink_l = fw
+    ink_r = -1
+    for yy in range(fh):
+        row = yy * fw
+        for xx in range(fw):
+            if fdata[row + xx]:
+                if xx < ink_l:
+                    ink_l = xx
+                if xx > ink_r:
+                    ink_r = xx
+    return ink_l, ink_r + 1, ink_r + 1 - ink_l
+
+
+def render_cluster_18_dual_gear(gear, width=CLUSTER_WIDTH, height=CLUSTER_HEIGHT):
+    """v4.7 6WB Dual-Zone top strip 0x18/0x19 (305x44, 0xC05): dark-glass panel + ///M tricolor
+    logo + chamfered fixed-colour gear tag (P/N green, R red, 1..8 blue, digit only).
+
+    Pixel-identical to the owner-approved v4_6_6wb_dual_preview top strip
+    (render_dual_preview.render_top): RLE32 = 2,784 (P) / 2,792 (4) / 2,840 (R) / 2,832 (8) B.
+    No speed digits here in v4.7 (the speed is the 0x1F/0x20 21D vector plane).
+    """
+    W, H = CLUSTER_WIDTH, CLUSTER_HEIGHT
+    g = format_gear_display(gear)
+    gcol = gear_fixed_color(g)
+    px = [CLEAR] * (W * H)
+    ATL.blit(px, W, H, "panel_cl", 2, 2, CLUSTER_BG, 255)
+    ATL.blit(px, W, H, "panel_cl_edge", 2, 2, CLUSTER_EDGE, 255)
+
+    f_ink_l, _f_ink_r, f_ink_w = _gear_frame_ink_box()
+    _lw, _lh, l_ink, _rgba = M6V.logo_art()
+    l_ink_l, l_ink_t, l_ink_r, l_ink_b = l_ink
+    l_ink_w, l_ink_h = l_ink_r - l_ink_l, l_ink_b - l_ink_t
+
+    total_ink_w = l_ink_w + CLUSTER_DUAL_GEAR_GAP + f_ink_w
+    start_ink_x = (W - total_ink_w) // 2
+    logo_x = start_ink_x - l_ink_l
+    logo_y = M6V._round_half_even((H - l_ink_h) / 2.0) - l_ink_t
+    gx = start_ink_x + l_ink_w + CLUSTER_DUAL_GEAR_GAP - f_ink_l
+    gy = CLUSTER_DUAL_GEAR_Y
+
+    M6V.blit_logo(px, W, H, logo_x, logo_y)
+    ATL.blit(px, W, H, "frame_gear_cl", gx, gy, gcol, 255)
+    cap_h = ATL.STYLE_CAP["d26"]
+    cx = gx + 12.5 + (60 - 12.5 - 3) / 2.0
+    top_y = gy + (36 - cap_h) // 2
+    ATL.draw_text(px, W, H, cx, top_y, g, "d26", gcol, align="center")
+    return resample_argb(px, W, H, int(width), int(height))
+
+
+def render_cluster_18_dual(t, cfg, width=CLUSTER_WIDTH, height=CLUSTER_HEIGHT,
+                           demo_gear=None, demo_speed=None):
+    """v4.7 dual top strip for telemetry `t` (gear digit only, fixed gear colours)."""
+    m = cluster_metrics(t, cfg, demo_gear=demo_gear, demo_speed=demo_speed)
+    return render_cluster_18_dual_gear(m["gear"], width, height)
+
+
+def cluster_vector_speed(t, cfg, demo_speed=None):
+    """v4.7: integer km/h 0..999 for the 0x1F/0x20 vector speedometer (None -> 0)."""
+    if demo_speed is not None:
+        return M6V.normalize_speed(demo_speed)
+    return M6V.normalize_speed(t.num("driving.speedActual"))
+
+
+# --------------------------------------------------------------------------- navigation detection
+
+
+
+# --- [omitted hud_mode_auto.py L2578-L4674 — navigation detection (detect_nav / decide_mode), sport + F303 feed, MOST link (HudLink), daemon loop, CLI commands (--once/--daemon/--dry-run/--size-report/--test-overwrite)] ---
+
+
+# --- [hud_mode_auto.py L4675-L4692 — compose_zones_px() / write_3zone_preview_png() — 3-zone stack preview] ---
+
+def compose_zones_px(zones, gap=7):
+    """Stack same-width (w, h, px) zones vertically with `gap` transparent rows between."""
+    W = zones[0][0]
+    total = sum(z[1] for z in zones) + gap * (len(zones) - 1)
+    out = [CLEAR] * (W * total)
+    y = 0
+    for (w, h, px) in zones:
+        out[y * W:(y + h) * W] = px[:w * h]
+        y += h + gap
+    return W, total, out
+
+
+def write_3zone_preview_png(path, zones, scale=1, background=DRIVE_PREVIEW_BG, gap=7):
+    """Composite the 3-zone stack (0x18 + gap + 0x2C) over `background`, nearest x `scale`."""
+    W, H, px = compose_zones_px(zones, gap)
+    write_preview_png(path, W, H, px, scale, background)
+
+
+
+
+# --- [omitted hud_mode_auto.py L4693-L5064 — cmd_dry_run and the CLI parser/main] ---
+#################### END FILE: review/design/parked_drive_renderer_v492.py ####################
