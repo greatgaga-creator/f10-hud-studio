@@ -1,0 +1,3242 @@
+{
+ "schema": "f10-hud-3d-atlas-v1",
+ "version": "1.0.0",
+ "built_utc": "2026-12-30T23:25:44Z",
+ "source_style": "owner-approved NaviHUD 3-zone v2 preview (2026-12-30, flat 4-colour cyan, binary alpha)",
+ "zones": {
+  "0x18": [
+   286,
+   42
+  ],
+  "0x2C": [
+   286,
+   115
+  ],
+  "aux": [
+   200,
+   32
+  ]
+ },
+ "budgets": {
+  "0x18": 6144,
+  "0x2C": 10240,
+  "aux_max_colors": 2
+ },
+ "palette": {
+  "RIM": "#B8FCFF",
+  "CORE": "#00C4E8",
+  "RIB": "#5CF2FF",
+  "DARK": "#007594",
+  "CY": "#22E5FF",
+  "WHITE": "#FFFFFF",
+  "AMBER": "#FF8A00",
+  "RED": "#FF2B30",
+  "LANE": "#C9D8E8",
+  "DIV": "#7E8FA6"
+ },
+ "counts": {
+  "main_arrows": 65,
+  "main_lite": 65,
+  "main_flat": 65,
+  "main_solo": 65,
+  "mini_arrows": 65,
+  "ui_masks": 23,
+  "total_sprites": 413,
+  "glyph_styles": 9,
+  "minibig_arrows": 65
+ },
+ "families": [
+  {
+   "key": "straight",
+   "label": "직진",
+   "names": [
+    "직진"
+   ],
+   "codes": [
+    0,
+    1,
+    2,
+    29,
+    30,
+    31,
+    36
+   ],
+   "note": "OEM BMW 대칭 직진 (승인 Case B 고정본 그대로)",
+   "main": "main_straight",
+   "main_lite": "main_straight__lite",
+   "main_flat": "main_straight__flat",
+   "main_solo": "main_straight__solo",
+   "mini": "mini_straight",
+   "bbox": [
+    30,
+    13,
+    84,
+    98
+   ],
+   "bbox_solo": [
+    30,
+    13,
+    82,
+    94
+   ],
+   "size": [
+    54,
+    85
+   ],
+   "rle_bytes": 2440,
+   "rle_bytes_lite": 2016,
+   "rle_bytes_flat": 1408,
+   "rle_bytes_solo": 968,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "72d6ca2513ae77ce"
+  },
+  {
+   "key": "left",
+   "label": "좌회전",
+   "names": [
+    "좌회전"
+   ],
+   "codes": [
+    7,
+    15
+   ],
+   "note": "승인 Case A 우회전 거울상",
+   "main": "main_left",
+   "main_lite": "main_left__lite",
+   "main_flat": "main_left__flat",
+   "main_solo": "main_left__solo",
+   "mini": "mini_left",
+   "bbox": [
+    5,
+    13,
+    85,
+    82
+   ],
+   "bbox_solo": [
+    5,
+    13,
+    83,
+    78
+   ],
+   "size": [
+    80,
+    69
+   ],
+   "rle_bytes": 2240,
+   "rle_bytes_lite": 1896,
+   "rle_bytes_flat": 1368,
+   "rle_bytes_solo": 880,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 152,
+   "main_sha256": "2eff961fade72c3f"
+  },
+  {
+   "key": "right",
+   "label": "우회전",
+   "names": [
+    "우회전"
+   ],
+   "codes": [
+    8,
+    16
+   ],
+   "note": "승인 Case A 3D 우회전 그대로",
+   "main": "main_right",
+   "main_lite": "main_right__lite",
+   "main_flat": "main_right__flat",
+   "main_solo": "main_right__solo",
+   "mini": "mini_right",
+   "bbox": [
+    5,
+    13,
+    85,
+    82
+   ],
+   "bbox_solo": [
+    5,
+    13,
+    83,
+    78
+   ],
+   "size": [
+    80,
+    69
+   ],
+   "rle_bytes": 2168,
+   "rle_bytes_lite": 1824,
+   "rle_bytes_flat": 1328,
+   "rle_bytes_solo": 880,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 160,
+   "main_sha256": "555cb3782b8d4e50"
+  },
+  {
+   "key": "slight_left",
+   "label": "완만한 좌회전",
+   "names": [
+    "완만한 좌회전"
+   ],
+   "codes": [
+    5,
+    13
+   ],
+   "note": "24° 기울인 직진 화살",
+   "main": "main_slight_left",
+   "main_lite": "main_slight_left__lite",
+   "main_flat": "main_slight_left__flat",
+   "main_solo": "main_slight_left__solo",
+   "mini": "mini_slight_left",
+   "bbox": [
+    18,
+    19,
+    79,
+    98
+   ],
+   "bbox_solo": [
+    18,
+    19,
+    77,
+    94
+   ],
+   "size": [
+    61,
+    79
+   ],
+   "rle_bytes": 2032,
+   "rle_bytes_lite": 1664,
+   "rle_bytes_flat": 1072,
+   "rle_bytes_solo": 848,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "98264d428968a1ff"
+  },
+  {
+   "key": "slight_right",
+   "label": "완만한 우회전",
+   "names": [
+    "완만한 우회전"
+   ],
+   "codes": [
+    6
+   ],
+   "note": "완만한 좌회전 거울상",
+   "main": "main_slight_right",
+   "main_lite": "main_slight_right__lite",
+   "main_flat": "main_slight_right__flat",
+   "main_solo": "main_slight_right__solo",
+   "mini": "mini_slight_right",
+   "bbox": [
+    18,
+    19,
+    79,
+    98
+   ],
+   "bbox_solo": [
+    18,
+    19,
+    77,
+    94
+   ],
+   "size": [
+    61,
+    79
+   ],
+   "rle_bytes": 2144,
+   "rle_bytes_lite": 1776,
+   "rle_bytes_flat": 1328,
+   "rle_bytes_solo": 848,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "c545320a5102de41"
+  },
+  {
+   "key": "sharp_left",
+   "label": "급좌회전",
+   "names": [
+    "급좌회전"
+   ],
+   "codes": [
+    9,
+    17
+   ],
+   "note": "120° 훅",
+   "main": "main_sharp_left",
+   "main_lite": "main_sharp_left__lite",
+   "main_flat": "main_sharp_left__flat",
+   "main_solo": "main_sharp_left__solo",
+   "mini": "mini_sharp_left",
+   "bbox": [
+    13,
+    29,
+    89,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    29,
+    87,
+    96
+   ],
+   "size": [
+    76,
+    71
+   ],
+   "rle_bytes": 2040,
+   "rle_bytes_lite": 1768,
+   "rle_bytes_flat": 1280,
+   "rle_bytes_solo": 856,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 152,
+   "main_sha256": "61609a061603c344"
+  },
+  {
+   "key": "sharp_right",
+   "label": "급우회전",
+   "names": [
+    "급우회전"
+   ],
+   "codes": [
+    10,
+    18
+   ],
+   "note": "급좌회전 거울상",
+   "main": "main_sharp_right",
+   "main_lite": "main_sharp_right__lite",
+   "main_flat": "main_sharp_right__flat",
+   "main_solo": "main_sharp_right__solo",
+   "mini": "mini_sharp_right",
+   "bbox": [
+    13,
+    29,
+    89,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    29,
+    87,
+    96
+   ],
+   "size": [
+    76,
+    71
+   ],
+   "rle_bytes": 2032,
+   "rle_bytes_lite": 1760,
+   "rle_bytes_flat": 1256,
+   "rle_bytes_solo": 856,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 152,
+   "main_sha256": "465e2a19d9c6f167"
+  },
+  {
+   "key": "uturn",
+   "label": "유턴",
+   "names": [
+    "유턴"
+   ],
+   "codes": [
+    11,
+    19
+   ],
+   "note": "한국식 유턴 (오른쪽 다리 상행 → 위 아치 → 왼쪽 하강 화살촉, v1.3 거울상)",
+   "main": "main_uturn",
+   "main_lite": "main_uturn__lite",
+   "main_flat": "main_uturn__flat",
+   "main_solo": "main_uturn__solo",
+   "mini": "mini_uturn",
+   "bbox": [
+    4,
+    11,
+    65,
+    82
+   ],
+   "bbox_solo": [
+    4,
+    11,
+    63,
+    78
+   ],
+   "size": [
+    61,
+    71
+   ],
+   "rle_bytes": 2928,
+   "rle_bytes_lite": 2504,
+   "rle_bytes_flat": 1864,
+   "rle_bytes_solo": 1208,
+   "mini_size": [
+    14,
+    16
+   ],
+   "mini_rle_bytes": 272,
+   "main_sha256": "986182ae0bba6ab7"
+  },
+  {
+   "key": "uturn_right",
+   "label": "유턴 (우측)",
+   "names": [
+    "유턴 우"
+   ],
+   "codes": [
+    20
+   ],
+   "note": "승인 Case C 유턴 그대로 (왼쪽 다리 상행)",
+   "main": "main_uturn_right",
+   "main_lite": "main_uturn_right__lite",
+   "main_flat": "main_uturn_right__flat",
+   "main_solo": "main_uturn_right__solo",
+   "mini": "mini_uturn_right",
+   "bbox": [
+    4,
+    11,
+    65,
+    82
+   ],
+   "bbox_solo": [
+    4,
+    11,
+    63,
+    78
+   ],
+   "size": [
+    61,
+    71
+   ],
+   "rle_bytes": 2944,
+   "rle_bytes_lite": 2512,
+   "rle_bytes_flat": 1864,
+   "rle_bytes_solo": 1208,
+   "mini_size": [
+    14,
+    16
+   ],
+   "mini_rle_bytes": 272,
+   "main_sha256": "89adbb8274901df9"
+  },
+  {
+   "key": "fork_left",
+   "label": "좌측 분기",
+   "names": [
+    "좌측 분기",
+    "분기 좌"
+   ],
+   "codes": [
+    25
+   ],
+   "note": "직진 + 좌측 갈래 화살촉",
+   "main": "main_fork_left",
+   "main_lite": "main_fork_left__lite",
+   "main_flat": "main_fork_left__flat",
+   "main_solo": "main_fork_left__solo",
+   "mini": "mini_fork_left",
+   "bbox": [
+    31,
+    30,
+    87,
+    100
+   ],
+   "bbox_solo": [
+    31,
+    30,
+    85,
+    96
+   ],
+   "size": [
+    56,
+    70
+   ],
+   "rle_bytes": 2304,
+   "rle_bytes_lite": 2040,
+   "rle_bytes_flat": 1496,
+   "rle_bytes_solo": 976,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 208,
+   "main_sha256": "15957bc312135a92"
+  },
+  {
+   "key": "fork_right",
+   "label": "우측 분기",
+   "names": [
+    "우측 분기",
+    "분기 우"
+   ],
+   "codes": [
+    26,
+    4
+   ],
+   "note": "좌측 분기 거울상",
+   "main": "main_fork_right",
+   "main_lite": "main_fork_right__lite",
+   "main_flat": "main_fork_right__flat",
+   "main_solo": "main_fork_right__solo",
+   "mini": "mini_fork_right",
+   "bbox": [
+    31,
+    30,
+    87,
+    100
+   ],
+   "bbox_solo": [
+    31,
+    30,
+    85,
+    96
+   ],
+   "size": [
+    56,
+    70
+   ],
+   "rle_bytes": 2216,
+   "rle_bytes_lite": 1960,
+   "rle_bytes_flat": 1480,
+   "rle_bytes_solo": 976,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 208,
+   "main_sha256": "8974bea8c02b43eb"
+  },
+  {
+   "key": "exit_left",
+   "label": "좌측 출구",
+   "names": [
+    "출구 좌",
+    "출구 램프 좌"
+   ],
+   "codes": [
+    21,
+    23
+   ],
+   "note": "본선 직행 + 좌측 램프 화살촉",
+   "main": "main_exit_left",
+   "main_lite": "main_exit_left__lite",
+   "main_flat": "main_exit_left__flat",
+   "main_solo": "main_exit_left__solo",
+   "mini": "mini_exit_left",
+   "bbox": [
+    17,
+    18,
+    77,
+    100
+   ],
+   "bbox_solo": [
+    17,
+    18,
+    75,
+    96
+   ],
+   "size": [
+    60,
+    82
+   ],
+   "rle_bytes": 2448,
+   "rle_bytes_lite": 2192,
+   "rle_bytes_flat": 1696,
+   "rle_bytes_solo": 1032,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "08275f924baeae4f"
+  },
+  {
+   "key": "exit_right",
+   "label": "우측 진출",
+   "names": [
+    "우측 진출",
+    "출구 우",
+    "출구 램프 우"
+   ],
+   "codes": [
+    22,
+    24
+   ],
+   "note": "본선 직행 + 우측 램프 화살촉",
+   "main": "main_exit_right",
+   "main_lite": "main_exit_right__lite",
+   "main_flat": "main_exit_right__flat",
+   "main_solo": "main_exit_right__solo",
+   "mini": "mini_exit_right",
+   "bbox": [
+    17,
+    18,
+    77,
+    100
+   ],
+   "bbox_solo": [
+    17,
+    18,
+    75,
+    96
+   ],
+   "size": [
+    60,
+    82
+   ],
+   "rle_bytes": 2352,
+   "rle_bytes_lite": 2088,
+   "rle_bytes_flat": 1576,
+   "rle_bytes_solo": 1040,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 168,
+   "main_sha256": "e0e2f0d02b16b7ff"
+  },
+  {
+   "key": "y_fork",
+   "label": "분기",
+   "names": [
+    "분기"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "대칭 Y 두 갈래 화살촉",
+   "main": "main_y_fork",
+   "main_lite": "main_y_fork__lite",
+   "main_flat": "main_y_fork__flat",
+   "main_solo": "main_y_fork__solo",
+   "mini": "mini_y_fork",
+   "bbox": [
+    20,
+    25,
+    78,
+    100
+   ],
+   "bbox_solo": [
+    20,
+    25,
+    76,
+    96
+   ],
+   "size": [
+    58,
+    75
+   ],
+   "rle_bytes": 2456,
+   "rle_bytes_lite": 2336,
+   "rle_bytes_flat": 1752,
+   "rle_bytes_solo": 1144,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 192,
+   "main_sha256": "de90cf13ead24f27"
+  },
+  {
+   "key": "fork_merge",
+   "label": "분기 후 합류",
+   "names": [
+    "분기 후 합류"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "다이아몬드 합류 루프 + 화살촉",
+   "main": "main_fork_merge",
+   "main_lite": "main_fork_merge__lite",
+   "main_flat": "main_fork_merge__flat",
+   "main_solo": "main_fork_merge__solo",
+   "mini": "mini_fork_merge",
+   "bbox": [
+    24,
+    12,
+    74,
+    100
+   ],
+   "bbox_solo": [
+    24,
+    12,
+    72,
+    96
+   ],
+   "size": [
+    50,
+    88
+   ],
+   "rle_bytes": 2600,
+   "rle_bytes_lite": 2600,
+   "rle_bytes_flat": 1832,
+   "rle_bytes_solo": 1232,
+   "mini_size": [
+    9,
+    16
+   ],
+   "mini_rle_bytes": 216,
+   "main_sha256": "6843f257712d4d88"
+  },
+  {
+   "key": "curve",
+   "label": "연속 커브",
+   "names": [
+    "연속 커브"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "S자 연속 커브",
+   "main": "main_curve",
+   "main_lite": "main_curve__lite",
+   "main_flat": "main_curve__flat",
+   "main_solo": "main_curve__solo",
+   "mini": "mini_curve",
+   "bbox": [
+    17,
+    12,
+    81,
+    100
+   ],
+   "bbox_solo": [
+    17,
+    12,
+    79,
+    96
+   ],
+   "size": [
+    64,
+    88
+   ],
+   "rle_bytes": 2656,
+   "rle_bytes_lite": 2176,
+   "rle_bytes_flat": 1504,
+   "rle_bytes_solo": 1040,
+   "mini_size": [
+    11,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "bd86723f8735a0e2"
+  },
+  {
+   "key": "merge_left",
+   "label": "합류 좌",
+   "names": [
+    "합류 좌"
+   ],
+   "codes": [
+    27
+   ],
+   "note": "왼쪽에서 합류",
+   "main": "main_merge_left",
+   "main_lite": "main_merge_left__lite",
+   "main_flat": "main_merge_left__flat",
+   "main_solo": "main_merge_left__solo",
+   "mini": "mini_merge_left",
+   "bbox": [
+    12,
+    12,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    12,
+    80,
+    96
+   ],
+   "size": [
+    70,
+    88
+   ],
+   "rle_bytes": 2912,
+   "rle_bytes_lite": 2640,
+   "rle_bytes_flat": 1968,
+   "rle_bytes_solo": 1296,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 184,
+   "main_sha256": "a6057c3e0e09f618"
+  },
+  {
+   "key": "merge_right",
+   "label": "합류 우",
+   "names": [
+    "합류 우"
+   ],
+   "codes": [
+    28
+   ],
+   "note": "오른쪽에서 합류",
+   "main": "main_merge_right",
+   "main_lite": "main_merge_right__lite",
+   "main_flat": "main_merge_right__flat",
+   "main_solo": "main_merge_right__solo",
+   "mini": "mini_merge_right",
+   "bbox": [
+    12,
+    12,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    12,
+    80,
+    96
+   ],
+   "size": [
+    70,
+    88
+   ],
+   "rle_bytes": 2928,
+   "rle_bytes_lite": 2656,
+   "rle_bytes_flat": 1880,
+   "rle_bytes_solo": 1296,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 192,
+   "main_sha256": "e8e3800097abc25e"
+  },
+  {
+   "key": "keep_left",
+   "label": "좌측 유지",
+   "names": [
+    "좌측 유지"
+   ],
+   "codes": [
+    3
+   ],
+   "note": "살짝 좌측 + 막힌 우측 가지",
+   "main": "main_keep_left",
+   "main_lite": "main_keep_left__lite",
+   "main_flat": "main_keep_left__flat",
+   "main_solo": "main_keep_left__solo",
+   "mini": "mini_keep_left",
+   "bbox": [
+    23,
+    14,
+    70,
+    101
+   ],
+   "bbox_solo": [
+    23,
+    14,
+    68,
+    97
+   ],
+   "size": [
+    47,
+    87
+   ],
+   "rle_bytes": 2416,
+   "rle_bytes_lite": 2152,
+   "rle_bytes_flat": 1536,
+   "rle_bytes_solo": 1056,
+   "mini_size": [
+    8,
+    16
+   ],
+   "mini_rle_bytes": 168,
+   "main_sha256": "8ac8438ac802fddb"
+  },
+  {
+   "key": "keep_right",
+   "label": "우측 유지",
+   "names": [
+    "우측 유지"
+   ],
+   "codes": [
+    4
+   ],
+   "note": "좌측 유지 거울상",
+   "main": "main_keep_right",
+   "main_lite": "main_keep_right__lite",
+   "main_flat": "main_keep_right__flat",
+   "main_solo": "main_keep_right__solo",
+   "mini": "mini_keep_right",
+   "bbox": [
+    23,
+    14,
+    70,
+    101
+   ],
+   "bbox_solo": [
+    23,
+    14,
+    68,
+    97
+   ],
+   "size": [
+    47,
+    87
+   ],
+   "rle_bytes": 2368,
+   "rle_bytes_lite": 2112,
+   "rle_bytes_flat": 1576,
+   "rle_bytes_solo": 1056,
+   "mini_size": [
+    8,
+    16
+   ],
+   "mini_rle_bytes": 160,
+   "main_sha256": "e1b22de9edf83438"
+  },
+  {
+   "key": "under_side",
+   "label": "지하차도 옆길",
+   "names": [
+    "지하차도 옆길"
+   ],
+   "codes": [
+    26
+   ],
+   "note": "교량 밑 본선 + 우측 옆길",
+   "main": "main_under_side",
+   "main_lite": "main_under_side__lite",
+   "main_flat": "main_under_side__flat",
+   "main_solo": "main_under_side__solo",
+   "mini": "mini_under_side",
+   "bbox": [
+    4,
+    18,
+    92,
+    100
+   ],
+   "bbox_solo": [
+    4,
+    18,
+    90,
+    96
+   ],
+   "size": [
+    88,
+    82
+   ],
+   "rle_bytes": 3752,
+   "rle_bytes_lite": 3504,
+   "rle_bytes_flat": 2656,
+   "rle_bytes_solo": 1752,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 216,
+   "main_sha256": "2247394f8e9a29fc"
+  },
+  {
+   "key": "roundabout_ccw",
+   "label": "회전교차로",
+   "names": [
+    "회전교차로"
+   ],
+   "codes": [
+    34,
+    35,
+    45,
+    46
+   ],
+   "note": "반시계 링 + 좌하단 화살촉 (기본)",
+   "main": "main_roundabout_ccw",
+   "main_lite": "main_roundabout_ccw__lite",
+   "main_flat": "main_roundabout_ccw__flat",
+   "main_solo": "main_roundabout_ccw__solo",
+   "mini": "mini_roundabout_ccw",
+   "bbox": [
+    18,
+    22,
+    76,
+    100
+   ],
+   "bbox_solo": [
+    18,
+    22,
+    74,
+    96
+   ],
+   "size": [
+    58,
+    78
+   ],
+   "rle_bytes": 2800,
+   "rle_bytes_lite": 2352,
+   "rle_bytes_flat": 1648,
+   "rle_bytes_solo": 1200,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 200,
+   "main_sha256": "ff99e06dc4781759"
+  },
+  {
+   "key": "roundabout_ccw_right",
+   "label": "회전교차로 우회전",
+   "names": [
+    "회전교차로 우회전"
+   ],
+   "codes": [
+    34
+   ],
+   "note": "3시 출구 (NaverRoundaboutExit 검증 3 o'clock)",
+   "main": "main_roundabout_ccw_right",
+   "main_lite": "main_roundabout_ccw_right__lite",
+   "main_flat": "main_roundabout_ccw_right__flat",
+   "main_solo": "main_roundabout_ccw_right__solo",
+   "mini": "mini_roundabout_ccw_right",
+   "bbox": [
+    11,
+    22,
+    83,
+    100
+   ],
+   "bbox_solo": [
+    11,
+    22,
+    81,
+    96
+   ],
+   "size": [
+    72,
+    78
+   ],
+   "rle_bytes": 2760,
+   "rle_bytes_lite": 2272,
+   "rle_bytes_flat": 1576,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 200,
+   "main_sha256": "6306344411e63b8e"
+  },
+  {
+   "key": "roundabout_ccw_straight",
+   "label": "회전교차로 직진",
+   "names": [
+    "회전교차로 직진"
+   ],
+   "codes": [
+    34
+   ],
+   "note": "12시 출구",
+   "main": "main_roundabout_ccw_straight",
+   "main_lite": "main_roundabout_ccw_straight__lite",
+   "main_flat": "main_roundabout_ccw_straight__flat",
+   "main_solo": "main_roundabout_ccw_straight__solo",
+   "mini": "mini_roundabout_ccw_straight",
+   "bbox": [
+    18,
+    9,
+    76,
+    100
+   ],
+   "bbox_solo": [
+    18,
+    9,
+    74,
+    96
+   ],
+   "size": [
+    58,
+    91
+   ],
+   "rle_bytes": 2880,
+   "rle_bytes_lite": 2352,
+   "rle_bytes_flat": 1600,
+   "rle_bytes_solo": 1176,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "b49e4c00bb53f217"
+  },
+  {
+   "key": "roundabout_ccw_left",
+   "label": "회전교차로 좌회전",
+   "names": [
+    "회전교차로 좌회전"
+   ],
+   "codes": [
+    34
+   ],
+   "note": "9시 출구",
+   "main": "main_roundabout_ccw_left",
+   "main_lite": "main_roundabout_ccw_left__lite",
+   "main_flat": "main_roundabout_ccw_left__flat",
+   "main_solo": "main_roundabout_ccw_left__solo",
+   "mini": "mini_roundabout_ccw_left",
+   "bbox": [
+    11,
+    22,
+    84,
+    100
+   ],
+   "bbox_solo": [
+    11,
+    22,
+    82,
+    96
+   ],
+   "size": [
+    73,
+    78
+   ],
+   "rle_bytes": 2792,
+   "rle_bytes_lite": 2312,
+   "rle_bytes_flat": 1648,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 192,
+   "main_sha256": "ca01845af4178922"
+  },
+  {
+   "key": "roundabout_ccw_back",
+   "label": "회전교차로 (반시계) 유턴",
+   "names": [
+    "회전교차로 유턴"
+   ],
+   "codes": [
+    34
+   ],
+   "note": "6시 출구 (U턴)",
+   "main": "main_roundabout_ccw_back",
+   "main_lite": "main_roundabout_ccw_back__lite",
+   "main_flat": "main_roundabout_ccw_back__flat",
+   "main_solo": "main_roundabout_ccw_back__solo",
+   "mini": "mini_roundabout_ccw_back",
+   "bbox": [
+    17,
+    22,
+    77,
+    100
+   ],
+   "bbox_solo": [
+    17,
+    22,
+    75,
+    96
+   ],
+   "size": [
+    60,
+    78
+   ],
+   "rle_bytes": 3272,
+   "rle_bytes_lite": 2784,
+   "rle_bytes_flat": 1960,
+   "rle_bytes_solo": 1368,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 248,
+   "main_sha256": "44b11adda747b40d"
+  },
+  {
+   "key": "roundabout_cw",
+   "label": "회전교차로 (시계방향)",
+   "names": [
+    "회전교차로"
+   ],
+   "codes": [
+    32,
+    33,
+    43,
+    44
+   ],
+   "note": "시계방향 링 (mirror)",
+   "main": "main_roundabout_cw",
+   "main_lite": "main_roundabout_cw__lite",
+   "main_flat": "main_roundabout_cw__flat",
+   "main_solo": "main_roundabout_cw__solo",
+   "mini": "mini_roundabout_cw",
+   "bbox": [
+    18,
+    22,
+    76,
+    100
+   ],
+   "bbox_solo": [
+    18,
+    22,
+    74,
+    96
+   ],
+   "size": [
+    58,
+    78
+   ],
+   "rle_bytes": 2888,
+   "rle_bytes_lite": 2440,
+   "rle_bytes_flat": 1704,
+   "rle_bytes_solo": 1192,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 200,
+   "main_sha256": "d33cd6b6d213fb27"
+  },
+  {
+   "key": "roundabout_cw_left",
+   "label": "회전교차로 (시계) 좌회전",
+   "names": [
+    "회전교차로 좌회전"
+   ],
+   "codes": [
+    32,
+    33,
+    43,
+    44
+   ],
+   "note": "시계방향 9시 출구",
+   "main": "main_roundabout_cw_left",
+   "main_lite": "main_roundabout_cw_left__lite",
+   "main_flat": "main_roundabout_cw_left__flat",
+   "main_solo": "main_roundabout_cw_left__solo",
+   "mini": "mini_roundabout_cw_left",
+   "bbox": [
+    11,
+    22,
+    83,
+    100
+   ],
+   "bbox_solo": [
+    11,
+    22,
+    81,
+    96
+   ],
+   "size": [
+    72,
+    78
+   ],
+   "rle_bytes": 2856,
+   "rle_bytes_lite": 2368,
+   "rle_bytes_flat": 1680,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 200,
+   "main_sha256": "25ca1c99e8e8425b"
+  },
+  {
+   "key": "roundabout_cw_straight",
+   "label": "회전교차로 (시계) 직진",
+   "names": [
+    "회전교차로 직진"
+   ],
+   "codes": [
+    32,
+    33,
+    43,
+    44
+   ],
+   "note": "시계방향 12시 출구",
+   "main": "main_roundabout_cw_straight",
+   "main_lite": "main_roundabout_cw_straight__lite",
+   "main_flat": "main_roundabout_cw_straight__flat",
+   "main_solo": "main_roundabout_cw_straight__solo",
+   "mini": "mini_roundabout_cw_straight",
+   "bbox": [
+    18,
+    9,
+    76,
+    100
+   ],
+   "bbox_solo": [
+    18,
+    9,
+    74,
+    96
+   ],
+   "size": [
+    58,
+    91
+   ],
+   "rle_bytes": 2912,
+   "rle_bytes_lite": 2384,
+   "rle_bytes_flat": 1640,
+   "rle_bytes_solo": 1176,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "830b6dd0d057cb3a"
+  },
+  {
+   "key": "roundabout_cw_right",
+   "label": "회전교차로 (시계) 우회전",
+   "names": [
+    "회전교차로 우회전"
+   ],
+   "codes": [
+    32,
+    33,
+    43,
+    44
+   ],
+   "note": "시계방향 3시 출구",
+   "main": "main_roundabout_cw_right",
+   "main_lite": "main_roundabout_cw_right__lite",
+   "main_flat": "main_roundabout_cw_right__flat",
+   "main_solo": "main_roundabout_cw_right__solo",
+   "mini": "mini_roundabout_cw_right",
+   "bbox": [
+    11,
+    22,
+    84,
+    100
+   ],
+   "bbox_solo": [
+    11,
+    22,
+    82,
+    96
+   ],
+   "size": [
+    73,
+    78
+   ],
+   "rle_bytes": 2808,
+   "rle_bytes_lite": 2320,
+   "rle_bytes_flat": 1584,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 200,
+   "main_sha256": "406ba07ced841de9"
+  },
+  {
+   "key": "roundabout_cw_back",
+   "label": "회전교차로 (시계) 유턴",
+   "names": [
+    "회전교차로 유턴"
+   ],
+   "codes": [
+    32,
+    33,
+    43,
+    44
+   ],
+   "note": "시계방향 6시 출구",
+   "main": "main_roundabout_cw_back",
+   "main_lite": "main_roundabout_cw_back__lite",
+   "main_flat": "main_roundabout_cw_back__flat",
+   "main_solo": "main_roundabout_cw_back__solo",
+   "mini": "mini_roundabout_cw_back",
+   "bbox": [
+    17,
+    22,
+    77,
+    100
+   ],
+   "bbox_solo": [
+    17,
+    22,
+    75,
+    96
+   ],
+   "size": [
+    60,
+    78
+   ],
+   "rle_bytes": 3288,
+   "rle_bytes_lite": 2800,
+   "rle_bytes_flat": 1984,
+   "rle_bytes_solo": 1360,
+   "mini_size": [
+    13,
+    16
+   ],
+   "mini_rle_bytes": 248,
+   "main_sha256": "be3e318d0e2e6162"
+  },
+  {
+   "key": "tunnel",
+   "label": "지하차도·터널 직진",
+   "names": [
+    "지하차도·터널 직진",
+    "터널"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "터널 문(아치) + 직진 화살",
+   "main": "main_tunnel",
+   "main_lite": "main_tunnel__lite",
+   "main_flat": "main_tunnel__flat",
+   "main_solo": "main_tunnel__solo",
+   "mini": "mini_tunnel",
+   "bbox": [
+    14,
+    22,
+    84,
+    100
+   ],
+   "bbox_solo": [
+    14,
+    22,
+    82,
+    96
+   ],
+   "size": [
+    70,
+    78
+   ],
+   "rle_bytes": 3888,
+   "rle_bytes_lite": 3568,
+   "rle_bytes_flat": 2504,
+   "rle_bytes_solo": 1776,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 288,
+   "main_sha256": "20450aeb8c9672ff"
+  },
+  {
+   "key": "tunnel_entry",
+   "label": "터널 진입",
+   "names": [
+    "터널 진입"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "이중 아치 터널 입구 (geom_tunnel)",
+   "main": "main_tunnel_entry",
+   "main_lite": "main_tunnel_entry__lite",
+   "main_flat": "main_tunnel_entry__flat",
+   "main_solo": "main_tunnel_entry__solo",
+   "mini": "mini_tunnel_entry",
+   "bbox": [
+    12,
+    24,
+    86,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    24,
+    84,
+    96
+   ],
+   "size": [
+    74,
+    76
+   ],
+   "rle_bytes": 5968,
+   "rle_bytes_lite": 5736,
+   "rle_bytes_flat": 4048,
+   "rle_bytes_solo": 2896,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 312,
+   "main_sha256": "179b2849cba524d7"
+  },
+  {
+   "key": "underpass",
+   "label": "지하차도 직진",
+   "names": [
+    "지하차도 직진"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "교량 상판 사이 + 교각, 직진 화살",
+   "main": "main_underpass",
+   "main_lite": "main_underpass__lite",
+   "main_flat": "main_underpass__flat",
+   "main_solo": "main_underpass__solo",
+   "mini": "mini_underpass",
+   "bbox": [
+    4,
+    22,
+    94,
+    100
+   ],
+   "bbox_solo": [
+    4,
+    22,
+    92,
+    96
+   ],
+   "size": [
+    90,
+    78
+   ],
+   "rle_bytes": 3648,
+   "rle_bytes_lite": 3280,
+   "rle_bytes_flat": 2400,
+   "rle_bytes_solo": 1592,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 232,
+   "main_sha256": "b6fda8e1306b2565"
+  },
+  {
+   "key": "overpass",
+   "label": "고가도로 진입",
+   "names": [
+    "고가도로 진입"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "램프 + 직진 화살 + 상단 상판",
+   "main": "main_overpass",
+   "main_lite": "main_overpass__lite",
+   "main_flat": "main_overpass__flat",
+   "main_solo": "main_overpass__solo",
+   "mini": "mini_overpass",
+   "bbox": [
+    6,
+    17,
+    94,
+    101
+   ],
+   "bbox_solo": [
+    6,
+    17,
+    92,
+    97
+   ],
+   "size": [
+    88,
+    84
+   ],
+   "rle_bytes": 3176,
+   "rle_bytes_lite": 2664,
+   "rle_bytes_flat": 1936,
+   "rle_bytes_solo": 1280,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 192,
+   "main_sha256": "cd582c42725a8524"
+  },
+  {
+   "key": "tollgate",
+   "label": "톨게이트",
+   "names": [
+    "톨게이트"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "차단기 + TG 태그",
+   "main": "main_tollgate",
+   "main_lite": "main_tollgate__lite",
+   "main_flat": "main_tollgate__flat",
+   "main_solo": "main_tollgate__solo",
+   "mini": "mini_tollgate",
+   "bbox": [
+    6,
+    10,
+    94,
+    102
+   ],
+   "bbox_solo": [
+    6,
+    10,
+    92,
+    98
+   ],
+   "size": [
+    88,
+    92
+   ],
+   "rle_bytes": 3184,
+   "rle_bytes_lite": 2904,
+   "rle_bytes_flat": 2064,
+   "rle_bytes_solo": 1416,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 176,
+   "main_sha256": "78e10185e3e982a3"
+  },
+  {
+   "key": "tollgate_auto",
+   "label": "톨게이트 (하이패스)",
+   "names": [
+    "하이패스",
+    "톨게이트 AUTO"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "차단기 + AUTO 태그",
+   "main": "main_tollgate_auto",
+   "main_lite": "main_tollgate_auto__lite",
+   "main_flat": "main_tollgate_auto__flat",
+   "main_solo": "main_tollgate_auto__solo",
+   "mini": "mini_tollgate_auto",
+   "bbox": [
+    6,
+    10,
+    94,
+    102
+   ],
+   "bbox_solo": [
+    6,
+    10,
+    92,
+    98
+   ],
+   "size": [
+    88,
+    92
+   ],
+   "rle_bytes": 3488,
+   "rle_bytes_lite": 3208,
+   "rle_bytes_flat": 2280,
+   "rle_bytes_solo": 1616,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 168,
+   "main_sha256": "93d2ced2484c0715"
+  },
+  {
+   "key": "highway_straight",
+   "label": "고속도로 직진",
+   "names": [
+    "고속도로 직진"
+   ],
+   "codes": [
+    36
+   ],
+   "note": "차로 레일 + 직진 화살",
+   "main": "main_highway_straight",
+   "main_lite": "main_highway_straight__lite",
+   "main_flat": "main_highway_straight__flat",
+   "main_solo": "main_highway_straight__solo",
+   "mini": "mini_highway_straight",
+   "bbox": [
+    6,
+    26,
+    92,
+    100
+   ],
+   "bbox_solo": [
+    6,
+    26,
+    90,
+    96
+   ],
+   "size": [
+    86,
+    74
+   ],
+   "rle_bytes": 4648,
+   "rle_bytes_lite": 4368,
+   "rle_bytes_flat": 3200,
+   "rle_bytes_solo": 2112,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 312,
+   "main_sha256": "fe38eb6d3872fc46"
+  },
+  {
+   "key": "highway_in",
+   "label": "고속도로 진입",
+   "names": [
+    "고속도로 진입"
+   ],
+   "codes": [
+    14
+   ],
+   "note": "램프 합류 + IN 태그 (AA 14)",
+   "main": "main_highway_in",
+   "main_lite": "main_highway_in__lite",
+   "main_flat": "main_highway_in__flat",
+   "main_solo": "main_highway_in__solo",
+   "mini": "mini_highway_in",
+   "bbox": [
+    8,
+    12,
+    86,
+    100
+   ],
+   "bbox_solo": [
+    8,
+    12,
+    84,
+    96
+   ],
+   "size": [
+    78,
+    88
+   ],
+   "rle_bytes": 3480,
+   "rle_bytes_lite": 3240,
+   "rle_bytes_flat": 2400,
+   "rle_bytes_solo": 1672,
+   "mini_size": [
+    14,
+    15
+   ],
+   "mini_rle_bytes": 216,
+   "main_sha256": "6b4504705d574d5d"
+  },
+  {
+   "key": "rest_area",
+   "label": "휴게소",
+   "names": [
+    "휴게소"
+   ],
+   "codes": [],
+   "note": "포크·나이프 + 우측 출구 화살 (비화살 복합)",
+   "main": "main_rest_area",
+   "main_lite": "main_rest_area__lite",
+   "main_flat": "main_rest_area__flat",
+   "main_solo": "main_rest_area__solo",
+   "mini": "mini_rest_area",
+   "bbox": [
+    18,
+    16,
+    93,
+    100
+   ],
+   "bbox_solo": [
+    18,
+    16,
+    91,
+    96
+   ],
+   "size": [
+    75,
+    84
+   ],
+   "rle_bytes": 4888,
+   "rle_bytes_lite": 4888,
+   "rle_bytes_flat": 3632,
+   "rle_bytes_solo": 2544,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 368,
+   "main_sha256": "6e04f99e3b639ca3"
+  },
+  {
+   "key": "destination",
+   "label": "목적지 도착",
+   "names": [
+    "목적지 도착",
+    "도착"
+   ],
+   "codes": [
+    39,
+    40,
+    41,
+    42
+   ],
+   "note": "체커 깃발",
+   "main": "main_destination",
+   "main_lite": "main_destination__lite",
+   "main_flat": "main_destination__flat",
+   "main_solo": "main_destination__solo",
+   "mini": "mini_destination",
+   "bbox": [
+    24,
+    12,
+    88,
+    100
+   ],
+   "bbox_solo": [
+    24,
+    12,
+    86,
+    96
+   ],
+   "size": [
+    64,
+    88
+   ],
+   "rle_bytes": 2408,
+   "rle_bytes_lite": 1704,
+   "rle_bytes_flat": 1216,
+   "rle_bytes_solo": 872,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 144,
+   "main_sha256": "9b548ba0ba2f6057"
+  },
+  {
+   "key": "roundabout_ccw_clock_01",
+   "main": "main_roundabout_ccw_clock_01",
+   "main_lite": "main_roundabout_ccw_clock_01__lite",
+   "main_flat": "main_roundabout_ccw_clock_01__flat",
+   "main_solo": "main_roundabout_ccw_clock_01__solo",
+   "mini": "mini_roundabout_ccw_clock_01",
+   "bbox": [
+    21,
+    13,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    13,
+    71,
+    96
+   ],
+   "label": "roundabout_ccw_clock_01",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2864,
+   "size": [
+    52,
+    87
+   ],
+   "main_sha256": "dff8e00073acdf2c",
+   "rle_bytes_lite": 2528,
+   "rle_bytes_flat": 1824,
+   "rle_bytes_solo": 1232,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 200
+  },
+  {
+   "key": "roundabout_ccw_clock_02",
+   "main": "main_roundabout_ccw_clock_02",
+   "main_lite": "main_roundabout_ccw_clock_02__lite",
+   "main_flat": "main_roundabout_ccw_clock_02__flat",
+   "main_solo": "main_roundabout_ccw_clock_02__solo",
+   "mini": "mini_roundabout_ccw_clock_02",
+   "bbox": [
+    13,
+    29,
+    81,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    29,
+    79,
+    96
+   ],
+   "label": "roundabout_ccw_clock_02",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2712,
+   "size": [
+    68,
+    71
+   ],
+   "main_sha256": "e1e4420c81335c75",
+   "rle_bytes_lite": 2352,
+   "rle_bytes_flat": 1688,
+   "rle_bytes_solo": 1152,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 232
+  },
+  {
+   "key": "roundabout_ccw_clock_03",
+   "main": "main_roundabout_ccw_clock_03",
+   "main_lite": "main_roundabout_ccw_clock_03__lite",
+   "main_flat": "main_roundabout_ccw_clock_03__flat",
+   "main_solo": "main_roundabout_ccw_clock_03__solo",
+   "mini": "mini_roundabout_ccw_clock_03",
+   "bbox": [
+    10,
+    33,
+    84,
+    100
+   ],
+   "bbox_solo": [
+    10,
+    33,
+    82,
+    96
+   ],
+   "label": "roundabout_ccw_clock_03",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2560,
+   "size": [
+    74,
+    67
+   ],
+   "main_sha256": "79320d5712f6f8a4",
+   "rle_bytes_lite": 2192,
+   "rle_bytes_flat": 1528,
+   "rle_bytes_solo": 1080,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 192
+  },
+  {
+   "key": "roundabout_ccw_clock_04",
+   "main": "main_roundabout_ccw_clock_04",
+   "main_lite": "main_roundabout_ccw_clock_04__lite",
+   "main_flat": "main_roundabout_ccw_clock_04__flat",
+   "main_solo": "main_roundabout_ccw_clock_04__solo",
+   "mini": "mini_roundabout_ccw_clock_04",
+   "bbox": [
+    13,
+    33,
+    81,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    33,
+    79,
+    96
+   ],
+   "label": "roundabout_ccw_clock_04",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2688,
+   "size": [
+    68,
+    67
+   ],
+   "main_sha256": "75f8c3b7fb1163f0",
+   "rle_bytes_lite": 2336,
+   "rle_bytes_flat": 1608,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 232
+  },
+  {
+   "key": "roundabout_ccw_clock_05",
+   "main": "main_roundabout_ccw_clock_05",
+   "main_lite": "main_roundabout_ccw_clock_05__lite",
+   "main_flat": "main_roundabout_ccw_clock_05__flat",
+   "main_solo": "main_roundabout_ccw_clock_05__solo",
+   "mini": "mini_roundabout_ccw_clock_05",
+   "bbox": [
+    21,
+    30,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    30,
+    71,
+    96
+   ],
+   "label": "roundabout_ccw_clock_05",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2840,
+   "size": [
+    52,
+    70
+   ],
+   "main_sha256": "5ba2cf4921993a6d",
+   "rle_bytes_lite": 2496,
+   "rle_bytes_flat": 1752,
+   "rle_bytes_solo": 1216,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 264
+  },
+  {
+   "key": "roundabout_ccw_clock_06",
+   "main": "main_roundabout_ccw_clock_06",
+   "main_lite": "main_roundabout_ccw_clock_06__lite",
+   "main_flat": "main_roundabout_ccw_clock_06__flat",
+   "main_solo": "main_roundabout_ccw_clock_06__solo",
+   "mini": "mini_roundabout_ccw_clock_06",
+   "bbox": [
+    21,
+    21,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    21,
+    71,
+    96
+   ],
+   "label": "roundabout_ccw_clock_06",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2720,
+   "size": [
+    52,
+    79
+   ],
+   "main_sha256": "9f14eec99d9981a3",
+   "rle_bytes_lite": 2408,
+   "rle_bytes_flat": 1712,
+   "rle_bytes_solo": 1192,
+   "mini_size": [
+    11,
+    16
+   ],
+   "mini_rle_bytes": 208
+  },
+  {
+   "key": "roundabout_ccw_clock_07",
+   "main": "main_roundabout_ccw_clock_07",
+   "main_lite": "main_roundabout_ccw_clock_07__lite",
+   "main_flat": "main_roundabout_ccw_clock_07__flat",
+   "main_solo": "main_roundabout_ccw_clock_07__solo",
+   "mini": "mini_roundabout_ccw_clock_07",
+   "bbox": [
+    20,
+    28,
+    74,
+    100
+   ],
+   "bbox_solo": [
+    20,
+    28,
+    72,
+    96
+   ],
+   "label": "roundabout_ccw_clock_07",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2704,
+   "size": [
+    54,
+    72
+   ],
+   "main_sha256": "aa5f06e09858ef0f",
+   "rle_bytes_lite": 2408,
+   "rle_bytes_flat": 1696,
+   "rle_bytes_solo": 1216,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 240
+  },
+  {
+   "key": "roundabout_ccw_clock_08",
+   "main": "main_roundabout_ccw_clock_08",
+   "main_lite": "main_roundabout_ccw_clock_08__lite",
+   "main_flat": "main_roundabout_ccw_clock_08__flat",
+   "main_solo": "main_roundabout_ccw_clock_08__solo",
+   "mini": "mini_roundabout_ccw_clock_08",
+   "bbox": [
+    12,
+    31,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    31,
+    80,
+    96
+   ],
+   "label": "roundabout_ccw_clock_08",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2640,
+   "size": [
+    70,
+    69
+   ],
+   "main_sha256": "768a570ca4c24812",
+   "rle_bytes_lite": 2312,
+   "rle_bytes_flat": 1632,
+   "rle_bytes_solo": 1136,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 216
+  },
+  {
+   "key": "roundabout_ccw_clock_09",
+   "main": "main_roundabout_ccw_clock_09",
+   "main_lite": "main_roundabout_ccw_clock_09__lite",
+   "main_flat": "main_roundabout_ccw_clock_09__flat",
+   "main_solo": "main_roundabout_ccw_clock_09__solo",
+   "mini": "mini_roundabout_ccw_clock_09",
+   "bbox": [
+    9,
+    31,
+    86,
+    100
+   ],
+   "bbox_solo": [
+    9,
+    31,
+    84,
+    96
+   ],
+   "label": "roundabout_ccw_clock_09",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2552,
+   "size": [
+    77,
+    69
+   ],
+   "main_sha256": "d8b01a486aac2861",
+   "rle_bytes_lite": 2200,
+   "rle_bytes_flat": 1560,
+   "rle_bytes_solo": 1056,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 192
+  },
+  {
+   "key": "roundabout_ccw_clock_10",
+   "main": "main_roundabout_ccw_clock_10",
+   "main_lite": "main_roundabout_ccw_clock_10__lite",
+   "main_flat": "main_roundabout_ccw_clock_10__flat",
+   "main_solo": "main_roundabout_ccw_clock_10__solo",
+   "mini": "mini_roundabout_ccw_clock_10",
+   "bbox": [
+    12,
+    29,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    29,
+    80,
+    96
+   ],
+   "label": "roundabout_ccw_clock_10",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2632,
+   "size": [
+    70,
+    71
+   ],
+   "main_sha256": "3ab5380e3364c42d",
+   "rle_bytes_lite": 2304,
+   "rle_bytes_flat": 1608,
+   "rle_bytes_solo": 1120,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 224
+  },
+  {
+   "key": "roundabout_ccw_clock_11",
+   "main": "main_roundabout_ccw_clock_11",
+   "main_lite": "main_roundabout_ccw_clock_11__lite",
+   "main_flat": "main_roundabout_ccw_clock_11__flat",
+   "main_solo": "main_roundabout_ccw_clock_11__solo",
+   "mini": "mini_roundabout_ccw_clock_11",
+   "bbox": [
+    20,
+    13,
+    74,
+    100
+   ],
+   "bbox_solo": [
+    20,
+    13,
+    72,
+    96
+   ],
+   "label": "roundabout_ccw_clock_11",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2752,
+   "size": [
+    54,
+    87
+   ],
+   "main_sha256": "bec95e352d59c3e2",
+   "rle_bytes_lite": 2408,
+   "rle_bytes_flat": 1664,
+   "rle_bytes_solo": 1184,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 224
+  },
+  {
+   "key": "roundabout_ccw_clock_12",
+   "main": "main_roundabout_ccw_clock_12",
+   "main_lite": "main_roundabout_ccw_clock_12__lite",
+   "main_flat": "main_roundabout_ccw_clock_12__flat",
+   "main_solo": "main_roundabout_ccw_clock_12__solo",
+   "mini": "mini_roundabout_ccw_clock_12",
+   "bbox": [
+    22,
+    6,
+    72,
+    100
+   ],
+   "bbox_solo": [
+    22,
+    6,
+    70,
+    96
+   ],
+   "label": "roundabout_ccw_clock_12",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2880,
+   "size": [
+    50,
+    94
+   ],
+   "main_sha256": "e3f3c4831a7f5f44",
+   "rle_bytes_lite": 2520,
+   "rle_bytes_flat": 1752,
+   "rle_bytes_solo": 1256,
+   "mini_size": [
+    9,
+    16
+   ],
+   "mini_rle_bytes": 200
+  },
+  {
+   "key": "roundabout_cw_clock_01",
+   "main": "main_roundabout_cw_clock_01",
+   "main_lite": "main_roundabout_cw_clock_01__lite",
+   "main_flat": "main_roundabout_cw_clock_01__flat",
+   "main_solo": "main_roundabout_cw_clock_01__solo",
+   "mini": "mini_roundabout_cw_clock_01",
+   "bbox": [
+    20,
+    13,
+    74,
+    100
+   ],
+   "bbox_solo": [
+    20,
+    13,
+    72,
+    96
+   ],
+   "label": "roundabout_cw_clock_01",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2808,
+   "size": [
+    54,
+    87
+   ],
+   "main_sha256": "04a45cb4f96d4e15",
+   "rle_bytes_lite": 2464,
+   "rle_bytes_flat": 1752,
+   "rle_bytes_solo": 1184,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 224
+  },
+  {
+   "key": "roundabout_cw_clock_02",
+   "main": "main_roundabout_cw_clock_02",
+   "main_lite": "main_roundabout_cw_clock_02__lite",
+   "main_flat": "main_roundabout_cw_clock_02__flat",
+   "main_solo": "main_roundabout_cw_clock_02__solo",
+   "mini": "mini_roundabout_cw_clock_02",
+   "bbox": [
+    12,
+    29,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    29,
+    80,
+    96
+   ],
+   "label": "roundabout_cw_clock_02",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2672,
+   "size": [
+    70,
+    71
+   ],
+   "main_sha256": "6f42cd93fe079c9b",
+   "rle_bytes_lite": 2344,
+   "rle_bytes_flat": 1656,
+   "rle_bytes_solo": 1120,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 232
+  },
+  {
+   "key": "roundabout_cw_clock_03",
+   "main": "main_roundabout_cw_clock_03",
+   "main_lite": "main_roundabout_cw_clock_03__lite",
+   "main_flat": "main_roundabout_cw_clock_03__flat",
+   "main_solo": "main_roundabout_cw_clock_03__solo",
+   "mini": "mini_roundabout_cw_clock_03",
+   "bbox": [
+    8,
+    31,
+    85,
+    100
+   ],
+   "bbox_solo": [
+    8,
+    31,
+    83,
+    96
+   ],
+   "label": "roundabout_cw_clock_03",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2560,
+   "size": [
+    77,
+    69
+   ],
+   "main_sha256": "ab9c394f9c5d3131",
+   "rle_bytes_lite": 2208,
+   "rle_bytes_flat": 1496,
+   "rle_bytes_solo": 1056,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 192
+  },
+  {
+   "key": "roundabout_cw_clock_04",
+   "main": "main_roundabout_cw_clock_04",
+   "main_lite": "main_roundabout_cw_clock_04__lite",
+   "main_flat": "main_roundabout_cw_clock_04__flat",
+   "main_solo": "main_roundabout_cw_clock_04__solo",
+   "mini": "mini_roundabout_cw_clock_04",
+   "bbox": [
+    12,
+    31,
+    82,
+    100
+   ],
+   "bbox_solo": [
+    12,
+    31,
+    80,
+    96
+   ],
+   "label": "roundabout_cw_clock_04",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2720,
+   "size": [
+    70,
+    69
+   ],
+   "main_sha256": "1c56ff9792c81726",
+   "rle_bytes_lite": 2392,
+   "rle_bytes_flat": 1632,
+   "rle_bytes_solo": 1136,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 216
+  },
+  {
+   "key": "roundabout_cw_clock_05",
+   "main": "main_roundabout_cw_clock_05",
+   "main_lite": "main_roundabout_cw_clock_05__lite",
+   "main_flat": "main_roundabout_cw_clock_05__flat",
+   "main_solo": "main_roundabout_cw_clock_05__solo",
+   "mini": "mini_roundabout_cw_clock_05",
+   "bbox": [
+    20,
+    28,
+    74,
+    100
+   ],
+   "bbox_solo": [
+    20,
+    28,
+    72,
+    96
+   ],
+   "label": "roundabout_cw_clock_05",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2824,
+   "size": [
+    54,
+    72
+   ],
+   "main_sha256": "580aeddab8a225f1",
+   "rle_bytes_lite": 2520,
+   "rle_bytes_flat": 1712,
+   "rle_bytes_solo": 1216,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 232
+  },
+  {
+   "key": "roundabout_cw_clock_06",
+   "main": "main_roundabout_cw_clock_06",
+   "main_lite": "main_roundabout_cw_clock_06__lite",
+   "main_flat": "main_roundabout_cw_clock_06__flat",
+   "main_solo": "main_roundabout_cw_clock_06__solo",
+   "mini": "mini_roundabout_cw_clock_06",
+   "bbox": [
+    21,
+    21,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    21,
+    71,
+    96
+   ],
+   "label": "roundabout_cw_clock_06",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2712,
+   "size": [
+    52,
+    79
+   ],
+   "main_sha256": "8e829121ed7dafd8",
+   "rle_bytes_lite": 2408,
+   "rle_bytes_flat": 1688,
+   "rle_bytes_solo": 1192,
+   "mini_size": [
+    11,
+    16
+   ],
+   "mini_rle_bytes": 208
+  },
+  {
+   "key": "roundabout_cw_clock_07",
+   "main": "main_roundabout_cw_clock_07",
+   "main_lite": "main_roundabout_cw_clock_07__lite",
+   "main_flat": "main_roundabout_cw_clock_07__flat",
+   "main_solo": "main_roundabout_cw_clock_07__solo",
+   "mini": "mini_roundabout_cw_clock_07",
+   "bbox": [
+    21,
+    30,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    30,
+    71,
+    96
+   ],
+   "label": "roundabout_cw_clock_07",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2840,
+   "size": [
+    52,
+    70
+   ],
+   "main_sha256": "9f05147a6c172603",
+   "rle_bytes_lite": 2496,
+   "rle_bytes_flat": 1752,
+   "rle_bytes_solo": 1216,
+   "mini_size": [
+    12,
+    16
+   ],
+   "mini_rle_bytes": 272
+  },
+  {
+   "key": "roundabout_cw_clock_08",
+   "main": "main_roundabout_cw_clock_08",
+   "main_lite": "main_roundabout_cw_clock_08__lite",
+   "main_flat": "main_roundabout_cw_clock_08__flat",
+   "main_solo": "main_roundabout_cw_clock_08__solo",
+   "mini": "mini_roundabout_cw_clock_08",
+   "bbox": [
+    13,
+    33,
+    81,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    33,
+    79,
+    96
+   ],
+   "label": "roundabout_cw_clock_08",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2704,
+   "size": [
+    68,
+    67
+   ],
+   "main_sha256": "162260920161e839",
+   "rle_bytes_lite": 2344,
+   "rle_bytes_flat": 1624,
+   "rle_bytes_solo": 1128,
+   "mini_size": [
+    14,
+    13
+   ],
+   "mini_rle_bytes": 232
+  },
+  {
+   "key": "roundabout_cw_clock_09",
+   "main": "main_roundabout_cw_clock_09",
+   "main_lite": "main_roundabout_cw_clock_09__lite",
+   "main_flat": "main_roundabout_cw_clock_09__flat",
+   "main_solo": "main_roundabout_cw_clock_09__solo",
+   "mini": "mini_roundabout_cw_clock_09",
+   "bbox": [
+    10,
+    33,
+    84,
+    100
+   ],
+   "bbox_solo": [
+    10,
+    33,
+    82,
+    96
+   ],
+   "label": "roundabout_cw_clock_09",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2616,
+   "size": [
+    74,
+    67
+   ],
+   "main_sha256": "6b871b9ba9be3796",
+   "rle_bytes_lite": 2256,
+   "rle_bytes_flat": 1576,
+   "rle_bytes_solo": 1080,
+   "mini_size": [
+    14,
+    12
+   ],
+   "mini_rle_bytes": 192
+  },
+  {
+   "key": "roundabout_cw_clock_10",
+   "main": "main_roundabout_cw_clock_10",
+   "main_lite": "main_roundabout_cw_clock_10__lite",
+   "main_flat": "main_roundabout_cw_clock_10__flat",
+   "main_solo": "main_roundabout_cw_clock_10__solo",
+   "mini": "mini_roundabout_cw_clock_10",
+   "bbox": [
+    13,
+    29,
+    81,
+    100
+   ],
+   "bbox_solo": [
+    13,
+    29,
+    79,
+    96
+   ],
+   "label": "roundabout_cw_clock_10",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2776,
+   "size": [
+    68,
+    71
+   ],
+   "main_sha256": "e3d42c3085cc00c3",
+   "rle_bytes_lite": 2424,
+   "rle_bytes_flat": 1672,
+   "rle_bytes_solo": 1152,
+   "mini_size": [
+    14,
+    14
+   ],
+   "mini_rle_bytes": 224
+  },
+  {
+   "key": "roundabout_cw_clock_11",
+   "main": "main_roundabout_cw_clock_11",
+   "main_lite": "main_roundabout_cw_clock_11__lite",
+   "main_flat": "main_roundabout_cw_clock_11__flat",
+   "main_solo": "main_roundabout_cw_clock_11__solo",
+   "mini": "mini_roundabout_cw_clock_11",
+   "bbox": [
+    21,
+    13,
+    73,
+    100
+   ],
+   "bbox_solo": [
+    21,
+    13,
+    71,
+    96
+   ],
+   "label": "roundabout_cw_clock_11",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2912,
+   "size": [
+    52,
+    87
+   ],
+   "main_sha256": "a8257ad9016bb94a",
+   "rle_bytes_lite": 2576,
+   "rle_bytes_flat": 1768,
+   "rle_bytes_solo": 1232,
+   "mini_size": [
+    10,
+    16
+   ],
+   "mini_rle_bytes": 192
+  },
+  {
+   "key": "roundabout_cw_clock_12",
+   "main": "main_roundabout_cw_clock_12",
+   "main_lite": "main_roundabout_cw_clock_12__lite",
+   "main_flat": "main_roundabout_cw_clock_12__flat",
+   "main_solo": "main_roundabout_cw_clock_12__solo",
+   "mini": "mini_roundabout_cw_clock_12",
+   "bbox": [
+    22,
+    6,
+    72,
+    100
+   ],
+   "bbox_solo": [
+    22,
+    6,
+    70,
+    96
+   ],
+   "label": "roundabout_cw_clock_12",
+   "names": [],
+   "codes": [],
+   "note": "explicit clockwise bearing, no ordinal fallback",
+   "rle_bytes": 2936,
+   "size": [
+    50,
+    94
+   ],
+   "main_sha256": "4d63ff15d9bf713d",
+   "rle_bytes_lite": 2568,
+   "rle_bytes_flat": 1768,
+   "rle_bytes_solo": 1256,
+   "mini_size": [
+    9,
+    16
+   ],
+   "mini_rle_bytes": 200
+  }
+ ],
+ "code_map": {
+  "0": [
+   "straight"
+  ],
+  "1": [
+   "straight"
+  ],
+  "2": [
+   "straight"
+  ],
+  "29": [
+   "straight"
+  ],
+  "30": [
+   "straight"
+  ],
+  "31": [
+   "straight"
+  ],
+  "36": [
+   "straight",
+   "y_fork",
+   "fork_merge",
+   "curve",
+   "tunnel",
+   "tunnel_entry",
+   "underpass",
+   "overpass",
+   "tollgate",
+   "tollgate_auto",
+   "highway_straight"
+  ],
+  "7": [
+   "left"
+  ],
+  "15": [
+   "left"
+  ],
+  "8": [
+   "right"
+  ],
+  "16": [
+   "right"
+  ],
+  "5": [
+   "slight_left"
+  ],
+  "13": [
+   "slight_left"
+  ],
+  "6": [
+   "slight_right"
+  ],
+  "9": [
+   "sharp_left"
+  ],
+  "17": [
+   "sharp_left"
+  ],
+  "10": [
+   "sharp_right"
+  ],
+  "18": [
+   "sharp_right"
+  ],
+  "11": [
+   "uturn"
+  ],
+  "19": [
+   "uturn"
+  ],
+  "20": [
+   "uturn_right"
+  ],
+  "25": [
+   "fork_left"
+  ],
+  "26": [
+   "fork_right",
+   "under_side"
+  ],
+  "4": [
+   "fork_right",
+   "keep_right"
+  ],
+  "21": [
+   "exit_left"
+  ],
+  "23": [
+   "exit_left"
+  ],
+  "22": [
+   "exit_right"
+  ],
+  "24": [
+   "exit_right"
+  ],
+  "27": [
+   "merge_left"
+  ],
+  "28": [
+   "merge_right"
+  ],
+  "3": [
+   "keep_left"
+  ],
+  "34": [
+   "roundabout_ccw",
+   "roundabout_ccw_right",
+   "roundabout_ccw_straight",
+   "roundabout_ccw_left",
+   "roundabout_ccw_back"
+  ],
+  "35": [
+   "roundabout_ccw"
+  ],
+  "45": [
+   "roundabout_ccw"
+  ],
+  "46": [
+   "roundabout_ccw"
+  ],
+  "32": [
+   "roundabout_cw",
+   "roundabout_cw_left",
+   "roundabout_cw_straight",
+   "roundabout_cw_right",
+   "roundabout_cw_back"
+  ],
+  "33": [
+   "roundabout_cw",
+   "roundabout_cw_left",
+   "roundabout_cw_straight",
+   "roundabout_cw_right",
+   "roundabout_cw_back"
+  ],
+  "43": [
+   "roundabout_cw",
+   "roundabout_cw_left",
+   "roundabout_cw_straight",
+   "roundabout_cw_right",
+   "roundabout_cw_back"
+  ],
+  "44": [
+   "roundabout_cw",
+   "roundabout_cw_left",
+   "roundabout_cw_straight",
+   "roundabout_cw_right",
+   "roundabout_cw_back"
+  ],
+  "14": [
+   "highway_in"
+  ],
+  "39": [
+   "destination"
+  ],
+  "40": [
+   "destination"
+  ],
+  "41": [
+   "destination"
+  ],
+  "42": [
+   "destination"
+  ]
+ },
+ "label_map": {
+  "직진": "straight",
+  "좌회전": "left",
+  "우회전": "right",
+  "완만한 좌회전": "slight_left",
+  "완만한 우회전": "slight_right",
+  "급좌회전": "sharp_left",
+  "급우회전": "sharp_right",
+  "유턴": "uturn",
+  "유턴 우": "uturn_right",
+  "좌측 분기": "fork_left",
+  "분기 좌": "fork_left",
+  "우측 분기": "fork_right",
+  "분기 우": "fork_right",
+  "출구 좌": "exit_left",
+  "출구 램프 좌": "exit_left",
+  "우측 진출": "exit_right",
+  "출구 우": "exit_right",
+  "출구 램프 우": "exit_right",
+  "분기": "y_fork",
+  "분기 후 합류": "fork_merge",
+  "연속 커브": "curve",
+  "합류 좌": "merge_left",
+  "합류 우": "merge_right",
+  "좌측 유지": "keep_left",
+  "우측 유지": "keep_right",
+  "지하차도 옆길": "under_side",
+  "회전교차로": "roundabout_cw",
+  "회전교차로 우회전": "roundabout_cw_right",
+  "회전교차로 직진": "roundabout_cw_straight",
+  "회전교차로 좌회전": "roundabout_cw_left",
+  "회전교차로 유턴": "roundabout_cw_back",
+  "지하차도·터널 직진": "tunnel",
+  "터널": "tunnel",
+  "터널 진입": "tunnel_entry",
+  "지하차도 직진": "underpass",
+  "고가도로 진입": "overpass",
+  "톨게이트": "tollgate",
+  "하이패스": "tollgate_auto",
+  "톨게이트 AUTO": "tollgate_auto",
+  "고속도로 직진": "highway_straight",
+  "고속도로 진입": "highway_in",
+  "휴게소": "rest_area",
+  "목적지 도착": "destination",
+  "도착": "destination"
+ },
+ "roundabout_exit_map": {},
+ "ui": {
+  "aux_fill_l": {
+   "w": 4,
+   "h": 12,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "aux_fill_m": {
+   "w": 1,
+   "h": 12,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "aux_fill_r": {
+   "w": 4,
+   "h": 12,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "aux_frame": {
+   "w": 198,
+   "h": 28,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "aux_marker": {
+   "w": 3,
+   "h": 28,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "ico_bus": {
+   "w": 11,
+   "h": 11,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "ico_camera": {
+   "w": 11,
+   "h": 9,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "ico_pin": {
+   "w": 10,
+   "h": 15,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "ico_tunnel": {
+   "w": 10,
+   "h": 9,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "ico_warn": {
+   "w": 10,
+   "h": 8,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "lane_arrow": {
+   "w": 9,
+   "h": 14,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "lane_box": {
+   "w": 17,
+   "h": 17,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "lane_div": {
+   "w": 2,
+   "h": 15,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "lane_ell": {
+   "w": 11,
+   "h": 4,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "lane_hp": {
+   "w": 14,
+   "h": 8,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill19_l": {
+   "w": 7,
+   "h": 19,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill19_m": {
+   "w": 1,
+   "h": 19,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill19_r": {
+   "w": 7,
+   "h": 19,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill20_l": {
+   "w": 7,
+   "h": 20,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill20_m": {
+   "w": 1,
+   "h": 20,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "pill20_r": {
+   "w": 7,
+   "h": 20,
+   "ax": 0,
+   "ay": 0,
+   "cell": null
+  },
+  "speed_disc": {
+   "w": 34,
+   "h": 34,
+   "ax": -17,
+   "ay": -17,
+   "cell": [
+    46,
+    46
+   ]
+  },
+  "speed_ring": {
+   "w": 44,
+   "h": 44,
+   "ax": -22,
+   "ay": -22,
+   "cell": [
+    46,
+    46
+   ]
+  }
+ },
+ "glyph_styles": [
+  {
+   "name": "kr14",
+   "font": "Pretendard-Bold",
+   "px": 14,
+   "n_glyphs": 11275
+  },
+  {
+   "name": "kr12",
+   "font": "Pretendard-Bold",
+   "px": 12,
+   "n_glyphs": 185
+  },
+  {
+   "name": "n13",
+   "font": "Pretendard-Bold",
+   "px": 13,
+   "n_glyphs": 95
+  },
+  {
+   "name": "c38",
+   "font": "ChakraPetch-BoldItalic",
+   "px": 38,
+   "n_glyphs": 12
+  },
+  {
+   "name": "c30",
+   "font": "ChakraPetch-BoldItalic",
+   "px": 30,
+   "n_glyphs": 12
+  },
+  {
+   "name": "c20",
+   "font": "ChakraPetch-BoldItalic",
+   "px": 20,
+   "n_glyphs": 2
+  },
+  {
+   "name": "c24",
+   "font": "ChakraPetch-BoldItalic",
+   "px": 24,
+   "n_glyphs": 12
+  },
+  {
+   "name": "c17",
+   "font": "ChakraPetch-BoldItalic",
+   "px": 17,
+   "n_glyphs": 12
+  },
+  {
+   "name": "kr20",
+   "font": "Pretendard-Bold",
+   "px": 20,
+   "n_glyphs": 100
+  }
+ ],
+ "files": {
+  "atlas/sprites.bin": {
+   "bytes": 78242,
+   "sha256": "9564140efc8d0e39c1e9419a06f27ff418334d534d2a1e0fe3ec8359d2e542a3"
+  },
+  "atlas/glyphs.bin": {
+   "bytes": 108848,
+   "sha256": "0d6c1dfa9a5072d1e40ad3d185ccebde0be94b6a40c3e442376686324ee74802"
+  }
+ },
+ "roundabout_bearing_map": {
+  "30": {
+   "cw": "roundabout_cw_clock_01",
+   "ccw": "roundabout_ccw_clock_01"
+  },
+  "60": {
+   "cw": "roundabout_cw_clock_02",
+   "ccw": "roundabout_ccw_clock_02"
+  },
+  "90": {
+   "cw": "roundabout_cw_clock_03",
+   "ccw": "roundabout_ccw_clock_03"
+  },
+  "120": {
+   "cw": "roundabout_cw_clock_04",
+   "ccw": "roundabout_ccw_clock_04"
+  },
+  "150": {
+   "cw": "roundabout_cw_clock_05",
+   "ccw": "roundabout_ccw_clock_05"
+  },
+  "180": {
+   "cw": "roundabout_cw_clock_06",
+   "ccw": "roundabout_ccw_clock_06"
+  },
+  "210": {
+   "cw": "roundabout_cw_clock_07",
+   "ccw": "roundabout_ccw_clock_07"
+  },
+  "240": {
+   "cw": "roundabout_cw_clock_08",
+   "ccw": "roundabout_ccw_clock_08"
+  },
+  "270": {
+   "cw": "roundabout_cw_clock_09",
+   "ccw": "roundabout_ccw_clock_09"
+  },
+  "300": {
+   "cw": "roundabout_cw_clock_10",
+   "ccw": "roundabout_ccw_clock_10"
+  },
+  "330": {
+   "cw": "roundabout_cw_clock_11",
+   "ccw": "roundabout_ccw_clock_11"
+  },
+  "0": {
+   "cw": "roundabout_cw_clock_12",
+   "ccw": "roundabout_ccw_clock_12"
+  }
+ },
+ "v1019_additions": {
+  "minibig_sprites": 65,
+  "minibig_box": [
+   28,
+   32
+  ],
+  "minibig_thr": 105,
+  "kr20_style": {
+   "font": "Pretendard-Bold",
+   "px": 20,
+   "n_glyphs": 100
+  },
+  "preserved": {
+   "sprites_348_sha256": "8bbc30c7d64fe11ddd6e99aea4466a506b14d506038b8135fb6d10ec3d331811",
+   "families_65_sha256": "dc60dce3f84ab89862b42c71c60a179073ce12b203b3a9e0ff7c8783be7f145a",
+   "glyphs_8_styles_raw_prefix_bytes": 390250
+  }
+ }
+}
